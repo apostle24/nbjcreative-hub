@@ -235,7 +235,7 @@ export default function BusinessWorkspacePage() {
               <h2 className="mt-2 text-2xl font-extrabold text-slate-900">Your business at a glance</h2>
               <p className="mt-2 text-sm text-slate-500">Live figures from your published Marketplace listings, customer enquiries and paid orders.</p>
             </div>
-            <Link href="/business/enquiries" className="text-sm font-bold text-teal-700 hover:underline">Open enquiry inbox →</Link>
+            {workspaceRole !== "member" && <Link href="/business/enquiries" className="text-sm font-bold text-teal-700 hover:underline">Open enquiry inbox →</Link>}
           </div>
           {overviewError ? <p className="mt-5 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">{overviewError}</p> : overview ? <>
             <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -247,7 +247,7 @@ export default function BusinessWorkspacePage() {
               </div>
             </div>
             <p className="mt-4 text-xs leading-5 text-slate-500">Sales are calculated from your own paid order items and grouped by currency. Pending, failed and refunded orders are not counted as sales.</p>
-          </> : <p className="mt-5 text-sm text-slate-500">Loading business performance...</p>}
+          </> : <p className="mt-5 text-sm text-slate-500">{workspaceRole === "member" ? "Your team role provides finance read access. Business performance and customer enquiry management are reserved for workspace managers and above." : "Loading business performance..."}</p>}
         </section>}
 
         {isWorkspaceOwner && <section className="mt-6 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
