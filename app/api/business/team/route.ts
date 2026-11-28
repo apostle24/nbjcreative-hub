@@ -101,6 +101,9 @@ export async function DELETE(request: Request) {
     const body = await request.json();
     if (typeof body?.invitationId === "string") {
       if (actorRole !== "owner" && actorRole !== "admin") return NextResponse.json({error:"You do not have permission to revoke invitations."},{status:403});
+      const {data:invitation} = await admin.from("business_workspace_invitations").select("id,role").eq("id",body.invitationId).eq("workspace_id",workspaceId).eq("status","pending").maybeSingle();
+      if (!invitation) return NextResponse.json({error:"Pending invitation not found."},{status:404});
+      if (actorRole === "admin" && invitation.role === "admin") return NextResponse.json({error:"Only the owner can revoke an admin invitation."},{status:403});
       const {error} = await admin.from("business_workspace_invitations").update({status:"revoked",updated_at:new Date().toISOString()}).eq("id",body.invitationId).eq("workspace_id",workspaceId).eq("status","pending");
       if (error) return NextResponse.json({error:"Could not revoke the invitation."},{status:500});
       return NextResponse.json({ok:true});
