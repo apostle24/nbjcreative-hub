@@ -45,6 +45,15 @@ function money(amount: number, currency: string) {
   }
 }
 
+function budgetEndDate(start: string, period: Budget["period"]) {
+  if (period === "custom") return null;
+  const [year, month, day] = start.split("-").map(Number);
+  const months = period === "monthly" ? 1 : period === "quarterly" ? 3 : 12;
+  const end = new Date(Date.UTC(year, month - 1 + months, day));
+  end.setUTCDate(end.getUTCDate() - 1);
+  return [end.getUTCFullYear(), String(end.getUTCMonth() + 1).padStart(2, "0"), String(end.getUTCDate()).padStart(2, "0")].join("-");
+}
+
 function totalsByCurrency(rows: Transaction[], type: "income" | "expense") {
   return rows.filter(row => row.status === "recorded" && row.transaction_type === type)
     .reduce<Record<string, number>>((acc, row) => {
@@ -211,7 +220,7 @@ export default function BusinessFinancePage() {
       currency: budgetCurrency.trim().toUpperCase(),
       period: budgetPeriod,
       start_date: budgetStart,
-      end_date: budgetPeriod === "custom" ? budgetEnd : null,
+      end_date: budgetPeriod === "custom" ? budgetEnd : budgetEndDate(budgetStart, budgetPeriod),
       notes: budgetNotes.trim() || null,
       created_by: user?.id
     });
