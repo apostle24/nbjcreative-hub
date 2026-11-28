@@ -47,6 +47,8 @@ export default function BusinessWorkspacePage() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
+  const [workspaceRole, setWorkspaceRole] = useState<"owner" | "admin" | "manager" | "member">("owner");
+  const [isWorkspaceOwner, setIsWorkspaceOwner] = useState(true);
   const [overview, setOverview] = useState<BusinessOverview | null>(null);
   const [overviewError, setOverviewError] = useState("");
   const [businessName, setBusinessName] = useState("");
@@ -72,20 +74,31 @@ export default function BusinessWorkspacePage() {
         window.location.assign("/account?next=/business");
         return;
       }
-      const { data, error: loadError } = await supabase
-        .from("business_workspaces")
-        .select("id,business_name,business_slug,description,industry,country,city,website_url,contact_email,contact_phone,default_currency,is_public")
-        .eq("owner_id", user.id)
-        .maybeSingle();
+      const workspaceFields = "id,business_name,business_slug,description,industry,country,city,website_url,contact_email,contact_phone,default_currency,is_public,owner_id";
+      let { data, error: loadError } = await supabase.from("business_workspaces").select(workspaceFields).eq("owner_id", user.id).maybeSingle();
+      let role: "owner" | "admin" | "manager" | "member" = "owner";
+      if (!data && !loadError) {
+        const { data: membership, error: membershipError } = await supabase.from("business_workspace_members")
+          .select("role,business_workspaces(" + workspaceFields + ")").eq("user_id", user.id).order("joined_at", { ascending: true }).limit(1).maybeSingle();
+        if (membershipError) loadError = membershipError;
+        else if (membership?.business_workspaces) {
+          data = membership.business_workspaces as unknown as typeof data;
+          role = membership.role as typeof role;
+        }
+      }
       if (!active) return;
       if (loadError) setError("We couldn't load your business workspace. Please refresh and try again.");
       if (data) {
-        const item = data as Workspace;
+        const item = data as Workspace & { owner_id: string };
+        setWorkspaceRole(role);
+        setIsWorkspaceOwner(item.owner_id === user.id);
         setWorkspace(item);
-        const { data: overviewData, error: overviewLoadError } = await supabase.rpc("get_business_workspace_overview", { p_workspace_id: item.id });
-        if (!active) return;
-        if (overviewLoadError) setOverviewError("Business performance figures are temporarily unavailable.");
-        else setOverview(overviewData as BusinessOverview);
+        if (role !== "member") {
+          const { data: overviewData, error: overviewLoadError } = await supabase.rpc("get_business_workspace_overview", { p_workspace_id: item.id });
+          if (!active) return;
+          if (overviewLoadError) setOverviewError("Business performance figures are temporarily unavailable.");
+          else setOverview(overviewData as BusinessOverview);
+        }
         setBusinessName(item.business_name);
         setDescription(item.description ?? "");
         setIndustry(item.industry ?? "");
@@ -207,11 +220,11 @@ export default function BusinessWorkspacePage() {
           <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-300">Build your business presence, reach customers and connect with opportunities through NBJCreative Hub.</p>
           <div className="mt-5 flex flex-wrap gap-3">
             <Link href="/businesses" className="inline-flex rounded-full border border-white/20 px-4 py-2 text-sm font-bold text-white hover:bg-white/10">Discover businesses →</Link>
-            {workspace && <Link href="/business/enquiries" className="inline-flex rounded-full bg-teal-500 px-4 py-2 text-sm font-bold text-slate-950 hover:bg-teal-400">View customer enquiries →</Link>}
+            {workspace && workspaceRole !== "member" && <Link href="/business/enquiries" className="inline-flex rounded-full bg-teal-500 px-4 py-2 text-sm font-bold text-slate-950 hover:bg-teal-400">View customer enquiries →</Link>}
             {workspace && <Link href="/business/finance" className="inline-flex rounded-full border border-white/20 px-4 py-2 text-sm font-bold text-white hover:bg-white/10">Open finance centre →</Link>}
             {workspace && <Link href="/business/team" className="inline-flex rounded-full border border-white/20 px-4 py-2 text-sm font-bold text-white hover:bg-white/10">Manage team →</Link>}
-            {workspace && <Link href="/vendor/products" className="inline-flex rounded-full border border-white/20 px-4 py-2 text-sm font-bold text-white hover:bg-white/10">Manage products & services →</Link>}
-            {workspace && <Link href="/vendor/orders" className="inline-flex rounded-full border border-white/20 px-4 py-2 text-sm font-bold text-white hover:bg-white/10">Manage sales & orders →</Link>}
+            {workspace && isWorkspaceOwner && <Link href="/vendor/products" className="inline-flex rounded-full border border-white/20 px-4 py-2 text-sm font-bold text-white hover:bg-white/10">Manage products & services →</Link>}
+            {workspace && isWorkspaceOwner && <Link href="/vendor/orders" className="inline-flex rounded-full border border-white/20 px-4 py-2 text-sm font-bold text-white hover:bg-white/10">Manage sales & orders →</Link>}
           </div>
         </div>
 
@@ -237,7 +250,7 @@ export default function BusinessWorkspacePage() {
           </> : <p className="mt-5 text-sm text-slate-500">Loading business performance...</p>}
         </section>}
 
-        <section className="mt-6 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+        {isWorkspaceOwner && <section className="mt-6 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <p className="text-xs font-bold uppercase tracking-wider text-teal-700">Business setup</p>
@@ -295,7 +308,8 @@ export default function BusinessWorkspacePage() {
               <button disabled={busy} className="w-full rounded-xl bg-slate-950 px-6 py-3.5 text-sm font-bold text-white hover:bg-teal-700 disabled:opacity-60 sm:w-auto">{busy ? "Saving workspace..." : workspace ? "Save business profile" : "Create business workspace"}</button>
             </div>
           </form>
-        </section>
+        </section>}
+        {!isWorkspaceOwner && workspace && <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-6"><p className="text-sm font-semibold text-slate-900">Business profile access</p><p className="mt-2 text-sm text-slate-600">You are a {workspaceRole} on this workspace. Only the workspace owner can edit the public business profile.</p></section>}
 
         <section className="mt-6 grid gap-4 sm:grid-cols-3">
           {[
