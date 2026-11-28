@@ -5,7 +5,6 @@ import { createAdminClient } from "@/lib/supabase/admin";
 export const dynamic = "force-dynamic";
 
 type TeamRole = "owner" | "admin" | "manager" | "member";
-const roleRank: Record<TeamRole, number> = { owner: 4, admin: 3, manager: 2, member: 1 };
 const cleanEmail = (value: unknown) => typeof value === "string" ? value.trim().toLowerCase() : "";
 
 async function context() {
@@ -47,7 +46,7 @@ export async function GET() {
       const {data} = await admin.auth.admin.getUserById(member.user_id);
       return {...member,email:data.user?.email || "Account email unavailable"};
     }));
-    return NextResponse.json({workspaceName:workspace?.business_name || "Business workspace",members:enriched,invitations:invitations || []});
+    return NextResponse.json({workspaceName:workspace?.business_name || "Business workspace",members:enriched,invitations:(ctx as Exclude<typeof ctx, {error: unknown}>).role === "owner" || (ctx as Exclude<typeof ctx, {error: unknown}>).role === "admin" ? (invitations || []) : []});
   } catch { return NextResponse.json({error:"Unable to load the team."},{status:500}); }
 }
 
