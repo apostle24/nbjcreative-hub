@@ -19,7 +19,7 @@ async function context() {
   if (!workspaceId) {
     const { data: membership } = await admin.from("business_workspace_members")
       .select("workspace_id,role,business_workspaces(id,business_name,owner_id)")
-      .eq("user_id", user.id).maybeSingle();
+      .eq("user_id", user.id).order("joined_at", {ascending:true}).limit(1).maybeSingle();
     const joined = membership?.business_workspaces as unknown as {id:string;business_name:string;owner_id:string} | null;
     if (joined) { workspaceId = joined.id; workspaceOwner = joined.owner_id; }
   }
