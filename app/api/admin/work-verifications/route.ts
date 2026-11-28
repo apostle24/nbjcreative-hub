@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { requirePlatformAdmin } from "@/lib/auth/platform-admin";
 
 export const dynamic = "force-dynamic";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -8,16 +7,10 @@ const ALLOWED = ["pending", "verified", "rejected", "suspended"] as const;
 type Status = typeof ALLOWED[number];
 
 async function getAdmin() {
-  const session = await createClient();
-  const { data: auth, error: authError } = await session.auth.getUser();
-  if (authError || !auth.user) return { error: NextResponse.json({ error: "Please sign in as an administrator." }, { status: 401 }) };
-  const admin = createAdminClient();
-  const { data: profile, error } = await admin.from("profiles").select("role").eq("id", auth.user.id).maybeSingle();
-  if (error) return { error: NextResponse.json({ error: "Could not verify administrator access." }, { status: 500 }) };
-  if (profile?.role !== "admin") return { error: NextResponse.json({ error: "Administrator permission is required." }, { status: 403 }) };
-  return { admin, user: auth.user };
+  const access = await requirePlatformAdmin();
+  if ("response" in access) return { error: access.response };
+  return { admin: access.admin, user: access.user };
 }
-
 export async function GET() {
   try {
     const access = await getAdmin();
@@ -59,7 +52,7 @@ export async function GET() {
 export async function PATCH(request: Request) {
   try {
     const access = await getAdmin();
-    if (access.error) return access.error;
+    if ("error" in access) return access.error;
     const body = await request.json();
     const id = typeof body?.id === "string" ? body.id.trim() : "";
     const status = typeof body?.status === "string" ? body.status as Status : "";

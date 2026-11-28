@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { requirePlatformAdmin } from "@/lib/auth/platform-admin";
 
 export const dynamic = "force-dynamic";
 
@@ -12,16 +11,10 @@ function maskPayoutDetails(value: string | null) {
 }
 
 async function getAdmin() {
-  const session = await createClient();
-  const { data: auth, error: authError } = await session.auth.getUser();
-  if (authError || !auth.user) return { response: NextResponse.json({ error: "Please sign in." }, { status: 401 }) };
-  const admin = createAdminClient();
-  const { data: profile, error } = await admin.from("profiles").select("role").eq("id", auth.user.id).maybeSingle();
-  if (error) return { response: NextResponse.json({ error: "Could not verify administrator access." }, { status: 500 }) };
-  if (profile?.role !== "admin") return { response: NextResponse.json({ error: "Administrator permission is required." }, { status: 403 }) };
-  return { admin };
+  const access = await requirePlatformAdmin();
+  if ("response" in access) return { response: access.response };
+  return { admin: access.admin, user: access.user };
 }
-
 export async function GET() {
   const access = await getAdmin();
   if ("response" in access) return access.response;
@@ -58,11 +51,8 @@ export async function PATCH(request: Request) {
     if (action === "reconcile") {
       const fee = Number(body.platformFee);
       if (!id || !Number.isFinite(fee) || fee < 0) return NextResponse.json({ error: "Enter a valid platform fee." }, { status: 400 });
-      const session = await createClient();
-      const { data: auth } = await session.auth.getUser();
-      if (!auth.user) return NextResponse.json({ error: "Please sign in." }, { status: 401 });
       const { error } = await access.admin.rpc("admin_reconcile_academy_earning", {
-        p_admin_id: auth.user.id,
+        p_admin_id: access.user.id,
         p_earning_id: id,
         p_platform_fee: fee
       });
@@ -73,11 +63,8 @@ export async function PATCH(request: Request) {
     if (action === "payout") {
       const status = body.status;
       if (!id || !["approved", "rejected", "paid"].includes(status)) return NextResponse.json({ error: "Invalid payout action." }, { status: 400 });
-      const session = await createClient();
-      const { data: auth } = await session.auth.getUser();
-      if (!auth.user) return NextResponse.json({ error: "Please sign in." }, { status: 401 });
       const { error } = await access.admin.rpc("admin_update_academy_payout", {
-        p_admin_id: auth.user.id,
+        p_admin_id: access.user.id,
         p_payout_id: id,
         p_status: status,
         p_note: note || null

@@ -1,33 +1,14 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { requirePlatformAdmin } from "@/lib/auth/platform-admin";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
   try {
-    // 1. Confirm the request belongs to a signed-in user.
-    const sessionClient = await createClient();
-    const { data: authData, error: authError } = await sessionClient.auth.getUser();
-
-    if (authError || !authData.user) {
-      return NextResponse.json({ ok: false, error: "Please sign in again as an administrator." }, { status: 401 });
-    }
-
-    // 2. Verify administrator role using the server-only service key.
-    const adminClient = createAdminClient();
-    const { data: adminProfile, error: adminError } = await adminClient
-      .from("profiles")
-      .select("role")
-      .eq("id", authData.user.id)
-      .maybeSingle();
-
-    if (adminError) {
-      return NextResponse.json({ ok: false, error: "Could not verify administrator permissions: " + adminError.message }, { status: 500 });
-    }
-    if (adminProfile?.role !== "admin") {
-      return NextResponse.json({ ok: false, error: "Administrator permission is required." }, { status: 403 });
-    }
+    // All privileged APIs use the same single-owner server-side authorization.
+    const access = await requirePlatformAdmin();
+    if ("response" in access) return access.response;
+    const adminClient = access.admin;
 
     // 3. Validate the application ID.
     const body = await request.json();

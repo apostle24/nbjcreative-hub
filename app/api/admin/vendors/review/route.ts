@@ -1,30 +1,14 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { requirePlatformAdmin } from "@/lib/auth/platform-admin";
 import { isVendorReviewStatus } from "@/lib/vendor-review";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function PATCH(request: Request) {
   try {
-    const supabase = await createClient();
-    const { data: { user }, error: authError } = await supabase.auth.getUser();
-
-    if (authError || !user) {
-      return NextResponse.json({ error: "You must be signed in." }, { status: 401 });
-    }
-
-    const admin = createAdminClient();
-    const { data: profile, error: profileError } = await admin
-      .from("profiles")
-      .select("role")
-      .eq("id", user.id)
-      .maybeSingle();
-
-    if (profileError) throw profileError;
-    if (profile?.role !== "admin") {
-      return NextResponse.json({ error: "Administrator access required." }, { status: 403 });
-    }
+    const access = await requirePlatformAdmin();
+    if ("response" in access) return access.response;
+    const admin = access.admin;
 
     const body = await request.json();
     const vendorId = typeof body?.vendorId === "string" ? body.vendorId.trim() : "";
