@@ -19,4 +19,6 @@ as $$
 $$;
 
 revoke all on function public.is_admin() from public, anon;
-grant execute on function public.is_admin() to authenticated;
+-- Anonymous policies also call this predicate when evaluating public catalogue reads.
+-- It safely returns false for anonymous users because auth.uid() is NULL.
+grant execute on function public.is_admin() to anon, authenticated;
