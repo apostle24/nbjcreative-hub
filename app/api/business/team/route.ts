@@ -38,7 +38,7 @@ export async function GET() {
     const { admin, workspaceId } = ctx as Exclude<typeof ctx, {error: unknown}>;
     const [{ data: members, error: membersError }, { data: invitations, error: invitesError }, { data: workspace }] = await Promise.all([
       admin.from("business_workspace_members").select("user_id,role,joined_at").eq("workspace_id", workspaceId).order("joined_at"),
-      admin.from("business_workspace_invitations").select("id,email,role,status,expires_at,created_at").eq("workspace_id", workspaceId).eq("status", "pending").order("created_at", {ascending:false}),
+      admin.from("business_workspace_invitations").select("id,email,role,status,expires_at,created_at").eq("workspace_id", workspaceId).eq("status", "pending").gt("expires_at", new Date().toISOString()).order("created_at", {ascending:false}),
       admin.from("business_workspaces").select("business_name").eq("id", workspaceId).single()
     ]);
     if (membersError || invitesError) return NextResponse.json({error:"Could not load team details."},{status:500});
