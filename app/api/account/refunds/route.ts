@@ -67,17 +67,31 @@ export async function POST(request: Request) {
     }
 
     const { data: items, error: itemsError } = await admin.from("order_items")
-      .select("id,vendor_id").eq("order_id", order.id);
+      .select("id,vendor_id,currency").eq("order_id", order.id);
     if (itemsError || !items?.length) return NextResponse.json({ error: "We could not validate the order items." }, { status: 500 });
 
-    // Do not refund while vendor payouts for this order's sellers are awaiting settlement.
+    // Payouts are reserved at vendor + currency level, not allocated to individual orders.
+    // Therefore, any payout in the same vendor/currency must be manually reconciled
+    // before refunding: pending/approved payouts may already reserve the funds, and
+    // paid payouts mean seller funds have already left the platform.
     const vendorIds = [...new Set(items.map(item => item.vendor_id).filter(Boolean))];
+    const orderVendorCurrencies = new Set(
+      items.filter(item => item.vendor_id && item.currency)
+        .map(item => String(item.vendor_id) + ":" + String(item.currency).trim().toUpperCase())
+    );
     if (vendorIds.length) {
-      const { data: activePayouts, error: payoutError } = await admin.from("vendor_payout_requests")
-        .select("id").in("vendor_id", vendorIds).in("status", ["pending", "approved"]).limit(1);
+      const { data: sellerPayouts, error: payoutError } = await admin.from("vendor_payout_requests")
+        .select("vendor_id,currency,status")
+        .in("vendor_id", vendorIds)
+        .in("status", ["pending", "approved", "paid"]);
       if (payoutError) return NextResponse.json({ error: "Vendor settlement status could not be checked. Please try again." }, { status: 503 });
-      if (activePayouts?.length) {
-        return NextResponse.json({ error: "This order cannot be refunded automatically while one of its sellers has a payout awaiting settlement. Please contact support for a manual review." }, { status: 409 });
+      const settlementConflict = (sellerPayouts ?? []).some(payout =>
+        orderVendorCurrencies.has(String(payout.vendor_id) + ":" + String(payout.currency).trim().toUpperCase())
+      );
+      if (settlementConflict) {
+        return NextResponse.json({
+          error: "This order needs manual refund review because at least one seller has a pending, approved or completed payout in the same currency. Contact support so the seller settlement can be reconciled before any refund is sent."
+        }, { status: 409 });
       }
     }
 
