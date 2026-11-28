@@ -41,11 +41,15 @@ export default function BusinessEnquiriesPage() {
       window.location.assign("/account?next=/business/enquiries");
       return;
     }
-    const { data: workspace, error: workspaceError } = await supabase
-      .from("business_workspaces")
-      .select("id,business_name")
-      .eq("owner_id", user.id)
-      .maybeSingle();
+    let { data: workspace, error: workspaceError } = await supabase
+      .from("business_workspaces").select("id,business_name").eq("owner_id", user.id).maybeSingle();
+    if (!workspace && !workspaceError) {
+      const { data: membership, error: membershipError } = await supabase.from("business_workspace_members")
+        .select("role,business_workspaces(id,business_name)").eq("user_id", user.id)
+        .order("joined_at", { ascending: true }).limit(1).maybeSingle();
+      if (membershipError) workspaceError = membershipError;
+      else if (membership?.business_workspaces) workspace = membership.business_workspaces as unknown as typeof workspace;
+    }
     if (workspaceError || !workspace) {
       setError(workspaceError?.message || "No business workspace was found for this account.");
       setLoading(false);
