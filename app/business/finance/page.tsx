@@ -66,6 +66,7 @@ export default function BusinessFinancePage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [workspaceId, setWorkspaceId] = useState("");
+  const [canManage, setCanManage] = useState(true);
   const [businessName, setBusinessName] = useState("");
   const [defaultCurrency, setDefaultCurrency] = useState("GHS");
   const [transactions, setTransactions] = useState<Transaction[]>([]);
@@ -104,17 +105,26 @@ export default function BusinessFinancePage() {
       window.location.assign("/account?next=/business/finance");
       return;
     }
-    const { data: workspace, error: workspaceError } = await supabase
-      .from("business_workspaces")
-      .select("id,business_name,default_currency")
-      .eq("owner_id", user.id)
-      .maybeSingle();
+    let { data: workspace, error: workspaceError } = await supabase
+      .from("business_workspaces").select("id,business_name,default_currency").eq("owner_id", user.id).maybeSingle();
+    let role: "owner" | "admin" | "manager" | "member" = "owner";
+    if (!workspace && !workspaceError) {
+      const { data: membership, error: membershipError } = await supabase.from("business_workspace_members")
+        .select("role,business_workspaces(id,business_name,default_currency)").eq("user_id", user.id)
+        .order("joined_at", { ascending: true }).limit(1).maybeSingle();
+      if (membershipError) workspaceError = membershipError;
+      else if (membership?.business_workspaces) {
+        workspace = membership.business_workspaces as unknown as typeof workspace;
+        role = membership.role as typeof role;
+      }
+    }
     if (workspaceError || !workspace) {
       setError(workspaceError?.message || "No business workspace was found. Create your NBJ Business workspace first.");
       setLoading(false);
       return;
     }
     setWorkspaceId(workspace.id);
+    setCanManage(role !== "member");
     setBusinessName(workspace.business_name);
     setDefaultCurrency(workspace.default_currency || "GHS");
     setCurrency(workspace.default_currency || "GHS");
@@ -296,7 +306,7 @@ export default function BusinessFinancePage() {
       </section>
 
       <div className="mt-6 grid items-start gap-6 lg:grid-cols-2">
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+        {canManage && <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
           <h2 className="text-lg font-extrabold text-slate-900">Record a transaction</h2>
           <p className="mt-1 text-sm text-slate-500">Add business income or an expense. These are manual bookkeeping entries, separate from Marketplace order payments.</p>
           <form onSubmit={addTransaction} className="mt-5 grid gap-4 sm:grid-cols-2">
@@ -329,9 +339,9 @@ export default function BusinessFinancePage() {
             </label>
             <button disabled={saving || !workspaceId} className="rounded-xl bg-slate-950 px-5 py-3 text-sm font-bold text-white hover:bg-teal-700 disabled:opacity-50 sm:col-span-2">{saving ? "Saving..." : "Save transaction"}</button>
           </form>
-        </section>
+        </section>}
 
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+        {canManage && <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
           <h2 className="text-lg font-extrabold text-slate-900">Create a budget</h2>
           <p className="mt-1 text-sm text-slate-500">Set a spending limit for a category and period. Budget progress uses recorded expenses in the same category and currency.</p>
           <form onSubmit={addBudget} className="mt-5 grid gap-4 sm:grid-cols-2">
@@ -361,7 +371,7 @@ export default function BusinessFinancePage() {
             </label>
             <button disabled={saving || !workspaceId} className="rounded-xl bg-teal-700 px-5 py-3 text-sm font-bold text-white hover:bg-teal-800 disabled:opacity-50 sm:col-span-2">{saving ? "Saving..." : "Create budget"}</button>
           </form>
-        </section>
+        </section>}
       </div>
 
       <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
@@ -401,7 +411,7 @@ export default function BusinessFinancePage() {
               <td className="px-3 py-3"><span className="capitalize text-slate-700">{row.transaction_type}</span><p className="text-xs text-slate-500">{row.category}</p></td>
               <td className={"px-3 py-3 text-right font-bold whitespace-nowrap "+(row.status==="voided"?"text-slate-400 line-through":row.transaction_type==="income"?"text-emerald-700":"text-rose-700")}>{money(Number(row.amount),row.currency)}</td>
               <td className="px-3 py-3"><span className={"rounded-full px-2.5 py-1 text-xs font-semibold "+(row.status==="recorded"?"bg-emerald-50 text-emerald-700":"bg-slate-100 text-slate-500")}>{row.status}</span></td>
-              <td className="px-3 py-3">{row.status==="recorded" ? <button onClick={()=>void voidTransaction(row.id)} className="text-xs font-bold text-rose-700 hover:underline">Void entry</button> : <span className="text-xs text-slate-400">Retained</span>}</td>
+              <td className="px-3 py-3">{row.status==="recorded" && canManage ? <button onClick={()=>void voidTransaction(row.id)} className="text-xs font-bold text-rose-700 hover:underline">Void entry</button> : <span className="text-xs text-slate-400">{row.status === "voided" ? "Retained" : "View only"}</span>}</td>
             </tr>)}</tbody>
           </table></div>}
       </section>
