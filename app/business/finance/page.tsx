@@ -282,7 +282,8 @@ export default function BusinessFinancePage() {
       <header className="mt-6 rounded-3xl bg-slate-950 p-7 text-white sm:p-9">
         <p className="text-xs font-bold uppercase tracking-[.2em] text-teal-300">NBJ Business · Finance</p>
         <h1 className="mt-3 text-3xl font-extrabold sm:text-4xl">Business finance centre</h1>
-        <p className="mt-3 max-w-3xl text-sm leading-6 text-slate-300">{businessName} · Record income and expenses, manage budgets and understand your business cash position. Each currency is reported separately.</p>
+        <p className="mt-3 max-w-3xl text-sm leading-6 text-slate-300">{businessName} · Review income and expenses, manage budgets and understand your business cash position. Each currency is reported separately.</p>
+        {!canManage && <p className="mt-3 rounded-xl bg-white/10 p-3 text-sm text-teal-100">View-only team access: you can review financial records and budgets, but cannot add, void or archive entries.</p>}
       </header>
 
       {error && <p role="alert" className="mt-5 rounded-xl bg-rose-50 p-4 text-sm text-rose-700">{error}</p>}
@@ -384,7 +385,7 @@ export default function BusinessFinancePage() {
             const pct = budget.amount > 0 ? Math.min(100,spent/budget.amount*100) : 0;
             const over = spent > budget.amount;
             return <article key={budget.id} className="rounded-xl border border-slate-200 p-4">
-              <div className="flex items-start justify-between gap-3"><div><h3 className="font-bold text-slate-900">{budget.name}</h3><p className="mt-1 text-xs text-slate-500">{budget.category} · {budget.period} · {budget.currency}</p></div><button onClick={()=>void archiveBudget(budget.id)} className="text-xs font-bold text-slate-500 hover:text-rose-700">Archive</button></div>
+              <div className="flex items-start justify-between gap-3"><div><h3 className="font-bold text-slate-900">{budget.name}</h3><p className="mt-1 text-xs text-slate-500">{budget.category} · {budget.period} · {budget.currency}</p></div>{canManage && <button onClick={()=>void archiveBudget(budget.id)} className="text-xs font-bold text-slate-500 hover:text-rose-700">Archive</button>}</div>
               <p className="mt-4 text-sm font-semibold text-slate-700">{money(spent,budget.currency)} spent <span className="font-normal text-slate-400">of</span> {money(Number(budget.amount),budget.currency)}</p>
               <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100"><div className={"h-full rounded-full "+(over?"bg-rose-500":"bg-teal-600")} style={{width:pct+"%"}} /></div>
               <p className={"mt-2 text-xs font-semibold "+(over?"text-rose-700":"text-slate-500")}>{over ? "Over budget by "+money(spent-Number(budget.amount),budget.currency) : money(Math.max(0,Number(budget.amount)-spent),budget.currency)+" remaining"}</p>
