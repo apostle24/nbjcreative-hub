@@ -51,11 +51,8 @@ export async function PATCH(request: Request) {
     if (action === "reconcile") {
       const fee = Number(body.platformFee);
       if (!id || !Number.isFinite(fee) || fee < 0) return NextResponse.json({ error: "Enter a valid platform fee." }, { status: 400 });
-      const session = await createClient();
-      const { data: auth } = await session.auth.getUser();
-      if (!auth.user) return NextResponse.json({ error: "Please sign in." }, { status: 401 });
       const { error } = await access.admin.rpc("admin_reconcile_academy_earning", {
-        p_admin_id: auth.user.id,
+        p_admin_id: access.user.id,
         p_earning_id: id,
         p_platform_fee: fee
       });
@@ -66,11 +63,8 @@ export async function PATCH(request: Request) {
     if (action === "payout") {
       const status = body.status;
       if (!id || !["approved", "rejected", "paid"].includes(status)) return NextResponse.json({ error: "Invalid payout action." }, { status: 400 });
-      const session = await createClient();
-      const { data: auth } = await session.auth.getUser();
-      if (!auth.user) return NextResponse.json({ error: "Please sign in." }, { status: 401 });
       const { error } = await access.admin.rpc("admin_update_academy_payout", {
-        p_admin_id: auth.user.id,
+        p_admin_id: access.user.id,
         p_payout_id: id,
         p_status: status,
         p_note: note || null
