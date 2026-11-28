@@ -1,16 +1,11 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { requirePlatformAdmin } from "@/lib/auth/platform-admin";
 export const dynamic = "force-dynamic";
 export async function PATCH(request: Request) {
   try {
-    const session = await createClient();
-    const { data: auth, error: authError } = await session.auth.getUser();
-    if (authError || !auth.user) return NextResponse.json({ok:false,error:"Please sign in as an administrator."},{status:401});
-    const admin = createAdminClient();
-    const { data: profile, error: profileError } = await admin.from("profiles").select("role").eq("id",auth.user.id).maybeSingle();
-    if (profileError) return NextResponse.json({ok:false,error:"Could not verify administrator access."},{status:500});
-    if (profile?.role !== "admin") return NextResponse.json({ok:false,error:"Administrator permission is required."},{status:403});
+    const access = await requirePlatformAdmin();
+    if ("response" in access) return access.response;
+    const admin = access.admin;
     const body = await request.json();
     const reviewId = typeof body?.reviewId === "string" ? body.reviewId.trim() : "";
     const status = body?.status;
