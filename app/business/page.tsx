@@ -79,11 +79,14 @@ export default function BusinessWorkspacePage() {
       let role: "owner" | "admin" | "manager" | "member" = "owner";
       if (!data && !loadError) {
         const { data: membership, error: membershipError } = await supabase.from("business_workspace_members")
-          .select("role,business_workspaces(" + workspaceFields + ")").eq("user_id", user.id).order("joined_at", { ascending: true }).limit(1).maybeSingle();
+          .select("workspace_id,role").eq("user_id", user.id).order("joined_at", { ascending: true }).limit(1).maybeSingle();
         if (membershipError) loadError = membershipError;
-        else if (membership?.business_workspaces) {
-          data = membership.business_workspaces as unknown as typeof data;
-          role = membership.role as typeof role;
+        else if (membership) {
+          role = membership.role as "owner" | "admin" | "manager" | "member";
+          const { data: memberWorkspace, error: memberWorkspaceError } = await supabase.from("business_workspaces")
+            .select(workspaceFields).eq("id", membership.workspace_id).maybeSingle();
+          if (memberWorkspaceError) loadError = memberWorkspaceError;
+          else data = memberWorkspace;
         }
       }
       if (!active) return;
