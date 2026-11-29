@@ -107,15 +107,19 @@ export default function BusinessFinancePage() {
     }
     let { data: workspace, error: workspaceError } = await supabase
       .from("business_workspaces").select("id,business_name,default_currency").eq("owner_id", user.id).maybeSingle();
-    let role: "owner" | "admin" | "manager" | "member" = "owner";
+    type WorkspaceRole = "owner" | "admin" | "manager" | "member";
+    let role: WorkspaceRole = "owner";
     if (!workspace && !workspaceError) {
       const { data: membership, error: membershipError } = await supabase.from("business_workspace_members")
-        .select("role,business_workspaces(id,business_name,default_currency)").eq("user_id", user.id)
+        .select("workspace_id,role").eq("user_id", user.id)
         .order("joined_at", { ascending: true }).limit(1).maybeSingle();
       if (membershipError) workspaceError = membershipError;
-      else if (membership?.business_workspaces) {
-        workspace = membership.business_workspaces as unknown as typeof workspace;
-        role = membership.role as typeof role;
+      else if (membership) {
+        role = membership.role as WorkspaceRole;
+        const { data: memberWorkspace, error: memberWorkspaceError } = await supabase.from("business_workspaces")
+          .select("id,business_name,default_currency").eq("id", membership.workspace_id).maybeSingle();
+        if (memberWorkspaceError) workspaceError = memberWorkspaceError;
+        else workspace = memberWorkspace;
       }
     }
     if (workspaceError || !workspace) {
