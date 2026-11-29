@@ -72,9 +72,9 @@ export default function CustomerNotificationsPage() {
       <Link href="/account" className="text-sm font-semibold text-slate-600 hover:text-teal"><ArrowLeft size={15} className="mr-2 inline"/>Account</Link>
     </div></header>
     <div className="container max-w-4xl py-12 md:py-16">
-      <p className="eyebrow mb-3">Customer space</p>
+      <p className="eyebrow mb-3">Your account</p>
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div><h1 className="text-4xl font-extrabold tracking-tight text-ink">Notifications</h1><p className="mt-2 text-sm text-slate-500">Order updates, download alerts and review decisions in one place.</p></div>
+        <div><h1 className="text-4xl font-extrabold tracking-tight text-ink">Notifications</h1><p className="mt-2 text-sm text-slate-500">Marketplace order updates, download alerts, review decisions and NBJ Work application updates in one place.</p></div>
         <button onClick={load} disabled={loading} className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 hover:border-teal disabled:opacity-50"><RefreshCw size={15}/>Refresh</button>
       </div>
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-100 bg-white p-5">
@@ -88,7 +88,7 @@ export default function CustomerNotificationsPage() {
       {loading ? <p className="mt-6 rounded-2xl bg-white p-8 text-sm text-slate-500">Loading your notifications...</p> :
         visible.length === 0 ? <section className="mt-6 rounded-2xl border border-slate-100 bg-white p-10 text-center">
           <Bell size={32} className="mx-auto text-teal"/><h2 className="mt-4 text-lg font-bold text-ink">No {filter === "all" ? "" : filter + " "}notifications yet</h2>
-          <p className="mt-2 text-sm text-slate-500">Updates about your orders, downloads and reviews will appear here.</p>
+          <p className="mt-2 text-sm text-slate-500">Updates about your Marketplace orders, downloads, reviews and NBJ Work applications will appear here.</p>
           <Link href="/marketplace" className="mt-5 inline-flex rounded-full bg-ink px-5 py-3 text-sm font-bold text-white">Explore marketplace</Link>
         </section> :
         <div className="mt-6 space-y-3">{visible.map(item => <article key={item.id} className={"rounded-2xl border bg-white p-5 " + (item.read_at ? "border-slate-100" : "border-teal-200")}>
