@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, BriefcaseBusiness, CalendarDays, CheckCircle2, Clock3, RefreshCw, Search } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 
-type Application = {
+type Engagement = { id:string; application_id:string; title:string; scope_of_work:string; currency:string; total_amount:number|string; terms:string|null; start_date:string|null; target_completion_date:string|null; status:string; offered_at:string; milestones:{id:string;title:string;description:string|null;amount:number|string;sequence:number;due_date:string|null;status:string}[]; };\n\ntype Application = {
   id: string;
   job_id: string;
   cover_letter: string;
@@ -45,7 +45,7 @@ export default function WorkApplicationsPage() {
   const [error, setError] = useState("");
   const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
-  const [withdrawingId, setWithdrawingId] = useState("");
+  const [withdrawingId, setWithdrawingId] = useState("");\n  const [engagements, setEngagements] = useState<Engagement[]>([]);\n  const [respondingId, setRespondingId] = useState("");
 
   async function loadApplications() {
     setLoading(true);
@@ -63,7 +63,7 @@ export default function WorkApplicationsPage() {
         .eq("applicant_id", user.id)
         .order("created_at", { ascending: false });
       if (queryError) throw queryError;
-      setApplications((data || []) as unknown as Application[]);
+      setApplications((data || []) as unknown as Application[]);\n      const applicationIds = (data || []).map((item: any) => item.id);\n      if (applicationIds.length) {\n        const { data: offers, error: offersError } = await supabase.from("work_engagements")\n          .select("id,application_id,title,scope_of_work,currency,total_amount,terms,start_date,target_completion_date,status,offered_at,work_engagement_milestones(id,title,description,amount,sequence,due_date,status)")\n          .in("application_id", applicationIds).order("sequence", { foreignTable: "work_engagement_milestones", ascending: true });\n        if (offersError) throw offersError;\n        setEngagements((offers || []) as unknown as Engagement[]);\n      } else setEngagements([]);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not load your applications.");
     } finally {
@@ -92,7 +92,7 @@ export default function WorkApplicationsPage() {
     }
   }
 
-  const visible = useMemo(() => applications.filter(app => {
+  async function respondToOffer(engagement: Engagement, decision: "accepted" | "declined") {\n    const message = decision === "accepted" ? "Accept this engagement offer?" : "Decline this engagement offer?";\n    if (!window.confirm(message)) return;\n    setRespondingId(engagement.id); setError("");\n    try {\n      const response = await fetch("/api/work/candidate/engagements/respond", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ engagementId: engagement.id, decision }) });\n      const result = await response.json();\n      if (!response.ok || !result.ok) throw new Error(result.error || "Could not save your response.");\n      await loadApplications();\n    } catch (e) { setError(e instanceof Error ? e.message : "Could not save your response."); }\n    finally { setRespondingId(""); }\n  }\n\n  const visible = useMemo(() => applications.filter(app => {
     const matchesStatus = filter === "all" || app.status === filter;
     const term = query.trim().toLowerCase();
     const matchesSearch = !term || (app.job?.title || "").toLowerCase().includes(term) ||
@@ -155,7 +155,7 @@ export default function WorkApplicationsPage() {
           {tracker(app.status)}
           {app.status === "rejected" && <p className="mt-4 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">This application was not successful. You can continue exploring other opportunities on NBJ Work.</p>}
           {app.status === "accepted" && <p className="mt-4 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">Congratulations! The employer has marked your application as accepted. Check your email or contact the organisation for next steps.</p>}
-          {app.status === "withdrawn" && <p className="mt-4 rounded-xl bg-slate-50 p-3 text-sm text-slate-600">You withdrew this application.</p>}
+          {app.status === "withdrawn" && <p className="mt-4 rounded-xl bg-slate-50 p-3 text-sm text-slate-600">You withdrew this application.</p>}\n          {engagements.filter(offer => offer.application_id === app.id).map(offer => <section key={offer.id} className="mt-5 rounded-xl border border-teal-200 bg-teal-50/60 p-4">\n            <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-wide text-teal-800">Paid-work engagement offer</p><h3 className="mt-1 text-base font-extrabold text-slate-900">{offer.title}</h3><p className="mt-1 text-sm font-bold text-slate-700">{new Intl.NumberFormat("en", { style: "currency", currency: offer.currency.trim() }).format(Number(offer.total_amount))}</p></div><span className="rounded-full bg-white px-3 py-1 text-xs font-bold capitalize text-slate-700">{offer.status}</span></div>\n            <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-slate-700">{offer.scope_of_work}</p>\n            {offer.terms && <p className="mt-3 whitespace-pre-wrap text-xs leading-5 text-slate-600"><strong>Additional terms:</strong> {offer.terms}</p>}\n            <div className="mt-4 space-y-2">{offer.milestones.map(m => <div key={m.id} className="flex flex-wrap items-start justify-between gap-2 rounded-lg bg-white p-3"><div><p className="text-sm font-bold text-slate-800">{m.sequence}. {m.title}</p>{m.description && <p className="mt-1 text-xs text-slate-500">{m.description}</p>}{m.due_date && <p className="mt-1 text-xs text-slate-500">Due {new Date(m.due_date+"T00:00:00").toLocaleDateString()}</p>}</div><p className="text-sm font-bold text-slate-800">{new Intl.NumberFormat("en", { style: "currency", currency: offer.currency.trim() }).format(Number(m.amount))}</p></div>)}</div>\n            {offer.status === "offered" && <div className="mt-4 flex flex-wrap gap-2"><button type="button" onClick={() => respondToOffer(offer,"accepted")} disabled={respondingId===offer.id} className="rounded-lg bg-teal-700 px-4 py-2.5 text-xs font-bold text-white disabled:opacity-50">{respondingId===offer.id?"Saving...":"Accept offer"}</button><button type="button" onClick={() => respondToOffer(offer,"declined")} disabled={respondingId===offer.id} className="rounded-lg border border-rose-200 bg-white px-4 py-2.5 text-xs font-bold text-rose-700 disabled:opacity-50">Decline offer</button></div>}\n            {offer.status === "accepted" && <p className="mt-3 text-xs font-semibold text-teal-900">You accepted this engagement. The employer can now coordinate the project with you. Payment is not processed by this offer.</p>}\n          </section>)}
           {app.interview_at && <div className="mt-4 flex items-center gap-2 rounded-xl bg-teal-50 p-3 text-sm font-semibold text-teal-900"><CalendarDays size={17}/> Interview scheduled: {new Date(app.interview_at).toLocaleString()}</div>}
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4 text-xs text-slate-500">
             <span>Applied {new Date(app.created_at).toLocaleDateString()}</span>
