@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 
 type CandidateSnapshot = { fullName: string; professionalHeadline: string | null; professionalSummary: string | null; location: string | null; country: string | null; skills: string[]; experienceYears: number | null; education: string | null; certifications: string | null; websiteUrl: string | null; linkedinUrl: string | null; portfolioUrl: string | null };
 
-type EngagementMilestone = { id:string; title:string; description:string|null; amount:number|string; sequence:number; due_date:string|null; status:string; submission_note:string|null; submission_url:string|null; revision_note:string|null; };
+type EngagementMilestone = { id:string; title:string; description:string|null; amount:number|string; sequence:number; due_date:string|null; status:string; submission_note:string|null; submission_url:string|null; revision_note:string|null; payment?:{status:string;reference:string}[]; };
 type EngagementSummary = { id:string; application_id:string; title:string; currency:string; total_amount:number|string; status:string; milestones:EngagementMilestone[] };
 type Application = {
   id: string; job_id: string; applicant_id: string; cover_letter: string;
@@ -52,7 +52,7 @@ export default function EmployerApplicationsPage() {
     const jobMap=new Map(jobRows.map(j=>[j.id,{title:j.title,slug:j.slug}]));
     const mapped=(rows??[]).map((a:any)=>({...a,job:jobMap.get(a.job_id)??null})) as Application[];
     setApplications(mapped);
-    const { data: engagementRows } = await supabase.from("work_engagements").select("id,application_id,title,currency,total_amount,status,work_engagement_milestones(id,title,description,amount,sequence,due_date,status,submission_note,submission_url,revision_note)").in("application_id", mapped.map(a=>a.id)).order("sequence", { foreignTable: "work_engagement_milestones", ascending: true });
+    const { data: engagementRows } = await supabase.from("work_engagements").select("id,application_id,title,currency,total_amount,status,work_engagement_milestones(id,title,description,amount,sequence,due_date,status,submission_note,submission_url,revision_note,work_milestone_payments(status,reference))").in("application_id", mapped.map(a=>a.id)).order("sequence", { foreignTable: "work_engagement_milestones", ascending: true });
     setEngagementStatuses(Object.fromEntries((engagementRows||[]).map((item:any)=>[item.application_id,item as EngagementSummary])));
     setDrafts(Object.fromEntries(mapped.map(a=>[a.id,{
       status:a.status==="submitted"?"viewed":a.status,
@@ -75,6 +75,22 @@ export default function EmployerApplicationsPage() {
     if(!response.ok||!result.ok)setError(result.error||"We couldn't save this review.");
     else {setNotice("Application review saved.");await load();}
     setBusy("");
+  }
+
+  async function payMilestone(milestoneId:string) {
+    if (!window.confirm("Open Paystack to pay this milestone before the freelancer begins work?")) return;
+    setMilestoneBusy(milestoneId); setError(""); setNotice("");
+    try {
+      const response = await fetch("/api/work/employer/engagements/milestones/pay", {
+        method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({milestoneId})
+      });
+      const result = await response.json().catch(()=>({}));
+      if (!response.ok || !result.authorizationUrl) throw new Error(result.error || "Could not start milestone payment.");
+      window.location.assign(result.authorizationUrl);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not start milestone payment.");
+      setMilestoneBusy("");
+    }
   }
 
   async function reviewMilestone(milestoneId:string, decision:"approve"|"request_revision") {
@@ -144,6 +160,12 @@ export default function EmployerApplicationsPage() {
         <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-wide text-teal-800">Paid-work engagement</p><h3 className="mt-1 font-extrabold text-slate-900">{engagementStatuses[a.id].title}</h3><p className="mt-1 text-sm font-bold text-slate-700">{new Intl.NumberFormat("en",{style:"currency",currency:engagementStatuses[a.id].currency.trim()}).format(Number(engagementStatuses[a.id].total_amount))}</p></div><span className="rounded-full bg-white px-3 py-1 text-xs font-bold capitalize text-slate-700">{engagementStatuses[a.id].status}</span></div>
         <div className="mt-4 space-y-3">{engagementStatuses[a.id].milestones.map(m=><div key={m.id} className="rounded-lg bg-white p-3">
           <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="text-sm font-bold text-slate-800">{m.sequence}. {m.title}</p>{m.description&&<p className="mt-1 text-xs text-slate-500">{m.description}</p>}</div><span className="text-xs font-bold capitalize text-teal-800">{m.status.replaceAll("_"," ")}</span></div>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <span className="text-xs text-slate-500">Milestone payment: <strong className="capitalize">{m.payment?.[0]?.status || "not paid"}</strong></span>
+            {engagementStatuses[a.id].status==="accepted" && !m.payment?.[0]?.status && <button type="button" onClick={()=>payMilestone(m.id)} disabled={milestoneBusy===m.id} className="rounded-lg bg-teal-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">{milestoneBusy===m.id?"Opening Paystack...":"Pay milestone with Paystack"}</button>}
+            {m.payment?.[0]?.status==="pending" && <span className="text-xs font-semibold text-amber-700">Payment initiated — complete checkout or contact support before retrying.</span>}
+            {m.payment?.[0]?.status==="paid" && <span className="text-xs font-semibold text-emerald-700">Payment confirmed</span>}
+          </div>
           {m.submission_note&&<p className="mt-3 whitespace-pre-wrap rounded-lg bg-slate-50 p-3 text-sm text-slate-700">{m.submission_note}</p>}
           {m.submission_url&&<a href={m.submission_url} target="_blank" rel="noreferrer" className="mt-2 inline-block text-xs font-bold text-teal-700 underline">Open candidate deliverable ↗</a>}
           {m.status==="submitted"&&<div className="mt-3 space-y-2 border-t border-slate-100 pt-3">
