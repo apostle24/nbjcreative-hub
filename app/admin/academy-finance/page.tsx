@@ -48,6 +48,11 @@ export default function AcademyFinancePage() {
   },[load]);
 
   async function act(key:string, payload:Record<string,unknown>) {
+    if (payload.action === "payout" && payload.status === "paid") {
+      const confirmed = window.confirm("Confirm that you have already transferred this amount to the instructor outside NBJCreative Hub. This action only records the completed transfer; it does not send money.");
+      if (!confirmed) return;
+      payload = { ...payload, confirmsExternalPayment: true };
+    }
     setBusy(key); setError(""); setNotice("");
     const response = await fetch("/api/admin/academy-finance",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
     const data = await response.json();
