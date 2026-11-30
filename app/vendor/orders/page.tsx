@@ -14,7 +14,7 @@ type VendorOrder = {
   product_type: "physical" | "digital" | "online_service";
   payment_status: "pending" | "paid" | "failed" | "refunded";
   fulfillment_status: "unfulfilled" | "fulfilled" | "partially_fulfilled" | "cancelled";
-  item_fulfillment_status: "unfulfilled" | "processing" | "shipped" | "delivered" | "fulfilled";
+  item_fulfillment_status: "unfulfilled" | "processing" | "shipped" | "delivered" | "fulfilled" | "refunded";
   order_created_at: string;
   shipping_full_name: string | null;
   shipping_phone: string | null;
@@ -166,7 +166,7 @@ export default function VendorOrdersPage() {
   }
 
   const visibleOrders = useMemo(() => filter === "all" ? orders : orders.filter(order =>
-    filter === "paid" || filter === "pending" ? order.payment_status === filter :
+    filter === "paid" || filter === "pending" || filter === "refunded" ? order.payment_status === filter :
     filter === "physical" ? order.product_type === "physical" :
     filter === "online_service" ? order.product_type === "online_service" :
     order.item_fulfillment_status === filter
@@ -197,7 +197,7 @@ export default function VendorOrdersPage() {
         <section className="mt-8 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-bold text-slate-900">Your order items</h2><p className="mt-1 text-xs text-slate-500">Customer delivery details appear only for paid physical orders.</p></div>
             <select aria-label="Filter orders" value={filter} onChange={e=>setFilter(e.target.value)} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm">
-              <option value="all">All orders</option><option value="paid">Paid</option><option value="pending">Awaiting payment</option><option value="physical">Physical products</option><option value="online_service">Online services</option><option value="unfulfilled">Not started</option><option value="processing">Processing</option><option value="shipped">Shipped</option><option value="delivered">Delivered</option>
+              <option value="all">All orders</option><option value="paid">Paid</option><option value="pending">Awaiting payment</option><option value="refunded">Refunded</option><option value="physical">Physical products</option><option value="online_service">Online services</option><option value="unfulfilled">Not started</option><option value="processing">Processing</option><option value="shipped">Shipped</option><option value="delivered">Delivered</option>
             </select>
           </div>
           {visibleOrders.length === 0 ? <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center"><p className="font-semibold text-slate-800">No matching orders</p><p className="mt-2 text-sm text-slate-500">Orders for your products will appear here after checkout.</p></div> :
@@ -205,11 +205,11 @@ export default function VendorOrdersPage() {
               <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs text-slate-400">{new Date(order.order_created_at).toLocaleString()} · {order.order_reference}</p><h3 className="mt-1 text-lg font-bold text-slate-900">{order.product_title}</h3><p className="mt-1 text-sm text-slate-600">Qty {order.quantity} · {money(Number(order.unit_price) * order.quantity, order.currency)} · {order.product_type.replaceAll("_"," ")}</p></div>
                 <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold capitalize text-slate-700">{order.payment_status} · {order.product_type === "online_service" ? order.service_status.replaceAll("_"," ") : order.item_fulfillment_status.replaceAll("_"," ")}</span>
               </div>
-              {order.product_type === "physical" && order.payment_status === "paid" && <div className="mt-5 grid gap-5 border-t border-slate-100 pt-5 lg:grid-cols-2">
+              {order.product_type === "physical" && (order.payment_status === "paid" || order.payment_status === "refunded") && <div className="mt-5 grid gap-5 border-t border-slate-100 pt-5 lg:grid-cols-2">
                 <div><h4 className="text-sm font-bold text-slate-900">Delivery address</h4>
                   <p className="mt-2 text-sm leading-6 text-slate-600">{order.shipping_full_name}<br/>{order.shipping_phone}<br/>{order.shipping_address_line1}{order.shipping_address_line2 ? ", " + order.shipping_address_line2 : ""}<br/>{[order.shipping_city,order.shipping_region,order.shipping_postal_code,order.shipping_country].filter(Boolean).join(", ")}</p>
                 </div>
-                <div className="space-y-3"><h4 className="text-sm font-bold text-slate-900">Update shipment</h4>
+                {order.payment_status === "paid" ? <div className="space-y-3"><h4 className="text-sm font-bold text-slate-900">Update shipment</h4>
                   <select aria-label="Fulfilment status" value={(forms[order.order_item_id] || emptyForm(order)).status} onChange={e=>updateForm(order.order_item_id,"status",e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm">
                     <option value="processing">Processing</option><option value="shipped">Shipped</option><option value="delivered">Delivered</option>
                   </select>
@@ -218,10 +218,10 @@ export default function VendorOrdersPage() {
                   <input aria-label="Tracking URL" type="url" placeholder="Tracking link (https://...)" value={(forms[order.order_item_id] || emptyForm(order)).trackingUrl} onChange={e=>updateForm(order.order_item_id,"trackingUrl",e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"/>
                   <textarea aria-label="Customer fulfilment note" placeholder="Optional note for the customer" value={(forms[order.order_item_id] || emptyForm(order)).note} onChange={e=>updateForm(order.order_item_id,"note",e.target.value)} rows={2} className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"/>
                   <button onClick={()=>saveFulfillment(order)} disabled={saving===order.order_item_id} className="rounded-full bg-teal-700 px-5 py-2.5 text-sm font-bold text-white hover:bg-slate-900 disabled:opacity-50">{saving===order.order_item_id ? "Saving..." : "Save fulfilment update"}</button>
-                </div>
+                </div> : <div className="space-y-2"><h4 className="text-sm font-bold text-slate-900">Shipment history</h4><p className="text-sm text-amber-700">This order was refunded. Shipment updates are closed.</p>{order.shipping_carrier && <p className="text-xs text-slate-600">Carrier: {order.shipping_carrier}</p>}{order.tracking_number && <p className="text-xs text-slate-600">Tracking number: {order.tracking_number}</p>}{order.tracking_url && <a href={order.tracking_url} target="_blank" rel="noreferrer" className="text-xs font-bold text-teal-700 underline">Open tracking link</a>}{order.shipped_at && <p className="text-xs text-slate-500">Shipped {new Date(order.shipped_at).toLocaleString()}</p>}{order.delivered_at && <p className="text-xs text-slate-500">Delivered {new Date(order.delivered_at).toLocaleString()}</p>}{order.seller_fulfillment_note && <p className="text-xs text-slate-600">{order.seller_fulfillment_note}</p>}</div>}
               </div>}
               {order.product_type === "online_service" && <div className="mt-5 space-y-3 border-t border-slate-100 pt-5">
-                <div><h4 className="text-sm font-bold text-slate-900">Online-service fulfilment</h4><p className="mt-1 text-xs text-slate-500">Paid orders only. Start the work, then submit it with a clear message describing what you delivered.</p></div>
+                <div><h4 className="text-sm font-bold text-slate-900">Online-service fulfilment</h4><p className="mt-1 text-xs text-slate-500">{order.payment_status === "refunded" ? "This order was refunded. Delivery history is retained, but further work is closed." : "Paid orders only. Start the work, then submit it with a clear message describing what you delivered."}</p></div>
                 <p className="text-sm font-semibold capitalize text-teal-800">Status: {order.service_status.replaceAll("_"," ")}</p>
                 {order.service_customer_note && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">Customer revision request: {order.service_customer_note}</p>}
                 {order.service_seller_note && <p className="rounded-lg bg-slate-50 p-3 text-sm text-slate-700">Your latest delivery note: {order.service_seller_note}</p>}
@@ -235,8 +235,8 @@ export default function VendorOrdersPage() {
                   <h5 className="text-sm font-bold text-slate-800">Uploaded delivery files</h5>
                   <ul className="mt-2 space-y-1">{(serviceFiles[order.order_item_id] || []).map(file=><li key={file.id} className="text-xs text-slate-600">{file.file_name} · {(file.size_bytes / 1024 / 1024).toFixed(2)} MB</li>)}</ul>
                 </div>}
-                <textarea aria-label="Service update message" rows={3} placeholder="Describe the work completed or update the customer..." value={serviceNotes[order.order_item_id] ?? order.service_seller_note ?? ""} onChange={e=>setServiceNotes(current=>({...current,[order.order_item_id]:e.target.value}))} className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"/>
-                {order.payment_status !== "paid" ? <p className="text-xs text-amber-700">You can begin fulfilment after payment is confirmed.</p> : order.service_status === "completed" ? <p className="text-sm font-semibold text-emerald-700">Customer marked this service as completed.</p> : order.service_status === "submitted" ? <p className="text-sm font-semibold text-sky-700">Work has been submitted. Waiting for the customer to review it.</p> : <div className="flex flex-wrap gap-2">
+                {order.payment_status === "paid" && <textarea aria-label="Service update message" rows={3} placeholder="Describe the work completed or update the customer..." value={serviceNotes[order.order_item_id] ?? order.service_seller_note ?? ""} onChange={e=>setServiceNotes(current=>({...current,[order.order_item_id]:e.target.value}))} className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"/>}
+                {order.payment_status === "refunded" ? <p className="text-xs text-amber-700">Refunded — no further service updates or file uploads are allowed.</p> : order.payment_status !== "paid" ? <p className="text-xs text-amber-700">You can begin fulfilment after payment is confirmed.</p> : order.service_status === "completed" ? <p className="text-sm font-semibold text-emerald-700">Customer marked this service as completed.</p> : order.service_status === "submitted" ? <p className="text-sm font-semibold text-sky-700">Work has been submitted. Waiting for the customer to review it.</p> : <div className="flex flex-wrap gap-2">
                   {(order.service_status === "not_started" || order.service_status === "revision_requested") && <button onClick={()=>saveService(order,"in_progress")} disabled={saving===order.order_item_id} className="rounded-full border border-teal-700 px-4 py-2 text-sm font-bold text-teal-800 disabled:opacity-50">{saving===order.order_item_id ? "Saving..." : order.service_status === "revision_requested" ? "Start requested revision" : "Start work"}</button>}
                   {order.service_status === "in_progress" && <button onClick={()=>saveService(order,"submitted")} disabled={saving===order.order_item_id || !(serviceNotes[order.order_item_id] ?? order.service_seller_note ?? "").trim()} className="rounded-full bg-teal-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{saving===order.order_item_id ? "Saving..." : "Submit work to customer"}</button>}
                 </div>}
