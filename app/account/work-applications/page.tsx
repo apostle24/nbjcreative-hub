@@ -131,6 +131,7 @@ export default function WorkApplicationsPage() {
             </div>
             <span className={"rounded-full px-3 py-1.5 text-xs font-bold " + statusStyle(app.status)}>{statusLabel(app.status)}</span>
           </div>
+          <div className="mt-4"><Link href={"/work/messages?applicationId="+app.id} className="inline-flex rounded-lg border border-teal-200 bg-teal-50 px-4 py-2.5 text-xs font-bold text-teal-800 hover:bg-teal-100">Message employer</Link></div>
           {tracker(app.status)}
           {app.status === "rejected" && <p className="mt-4 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">This application was not successful. You can continue exploring other opportunities on NBJ Work.</p>}
           {app.status === "accepted" && <p className="mt-4 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">Congratulations! The employer has marked your application as accepted. Check your email or contact the organisation for next steps.</p>}
