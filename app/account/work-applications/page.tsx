@@ -8,7 +8,7 @@ import { createClient } from "@/lib/supabase/client";
 type EngagementMilestone = { id:string; title:string; description:string|null; amount:number|string; sequence:number; due_date:string|null; status:string; submission_note:string|null; submission_url:string|null; revision_note:string|null; submitted_at:string|null; payment?:{status:string}|null; };
 type Engagement = { id:string; application_id:string; title:string; scope_of_work:string; currency:string; total_amount:number|string; terms:string|null; start_date:string|null; target_completion_date:string|null; status:string; offered_at:string; milestones:EngagementMilestone[]; };
 
-type Application = {
+type WorkEarning = { id:string; amount:number|string; currency:string; status:string; created_at:string; };\n\ntype Application = {
   id: string;
   job_id: string;
   cover_letter: string;
@@ -49,7 +49,7 @@ export default function WorkApplicationsPage() {
   const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
   const [withdrawingId, setWithdrawingId] = useState("");
-  const [engagements, setEngagements] = useState<Engagement[]>([]);
+  const [engagements, setEngagements] = useState<Engagement[]>([]);\n  const [workEarnings, setWorkEarnings] = useState<WorkEarning[]>([]);
   const [respondingId, setRespondingId] = useState("");
   const [milestoneDrafts, setMilestoneDrafts] = useState<Record<string,{note:string;url:string}>>({});
   const [milestoneBusy, setMilestoneBusy] = useState("");
@@ -64,6 +64,10 @@ export default function WorkApplicationsPage() {
         window.location.assign("/account?next=" + encodeURIComponent("/account/work-applications"));
         return;
       }
+      const { data: earningRows, error: earningError } = await supabase.from("work_freelancer_earnings")
+        .select("id,amount,currency,status,created_at").eq("freelancer_id", user.id).order("created_at", { ascending: false });
+      if (earningError) throw earningError;
+      setWorkEarnings((earningRows || []) as WorkEarning[]);
       const { data, error: queryError } = await supabase
         .from("work_job_applications")
         .select("id,job_id,cover_letter,status,quality_score,interview_at,created_at,updated_at,job:work_job_posts(title,slug,opportunity_type,workplace_type,location,country,employer:work_employer_profiles(company_name,company_slug))")
@@ -137,6 +141,14 @@ export default function WorkApplicationsPage() {
     } finally { setMilestoneBusy(""); }
   }
 
+  const earningsByCurrency = useMemo(() => {
+    const totals = new Map<string,number>();
+    for (const earning of workEarnings) {
+      if (earning.status === "available") totals.set(earning.currency.trim(), (totals.get(earning.currency.trim()) || 0) + Number(earning.amount));
+    }
+    return Array.from(totals.entries());
+  }, [workEarnings]);
+
   const visible = useMemo(() => applications.filter(app => {
     const matchesStatus = filter === "all" || app.status === filter;
     const term = query.trim().toLowerCase();
@@ -170,6 +182,15 @@ export default function WorkApplicationsPage() {
         <button onClick={loadApplications} disabled={loading} className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-600 hover:border-teal-600 disabled:opacity-50"><RefreshCw size={15}/> Refresh</button>
       </div>
 
+      {earningsByCurrency.length > 0 && <section className="mt-7 rounded-2xl border border-emerald-200 bg-white p-5">
+        <p className="text-xs font-bold uppercase tracking-wide text-emerald-800">NBJ Work · Freelancer earnings</p>
+        <h2 className="mt-1 text-lg font-extrabold text-slate-900">Earned from approved milestones</h2>
+        <div className="mt-3 flex flex-wrap gap-4">{earningsByCurrency.map(([currency,amount])=><div key={currency} className="rounded-xl bg-emerald-50 px-4 py-3">
+          <p className="text-xs font-semibold text-emerald-800">{currency}</p>
+          <p className="mt-1 text-xl font-extrabold text-emerald-950">{new Intl.NumberFormat("en",{style:"currency",currency}).format(amount)}</p>
+        </div>)}</div>
+        <p className="mt-3 text-xs text-slate-500">These amounts are recorded only after the employer approves a milestone that has been paid. Payout requests are handled separately.</p>
+      </section>}
       {error && <p role="alert" className="mt-6 rounded-xl bg-rose-50 p-4 text-sm text-rose-700">{error}</p>}
 
       {!loading && applications.length > 0 && <div className="mt-7 space-y-3">
