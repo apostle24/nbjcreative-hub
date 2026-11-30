@@ -43,7 +43,7 @@ begin
         customer_id, notification_type, title, message, action_url
       ) values (
         new.customer_id, 'refund_status', 'Your refund has been processed',
-        'The refund for order ' || new.reference || ' has been processed. Digital access is revoked and any physical or service fulfilment on this order is closed.',
+        'The refund for order ' || new.reference || ' has been processed and digital access revoked. Shipment and service-delivery history remains in your order record. If a parcel is already in transit, contact the seller or support for next steps.',
         '/account/orders'
       );
     end if;
@@ -59,7 +59,7 @@ begin
         vendor_id, notification_type, title, message, action_url
       ) values (
         v.vendor_id, 'order_refunded', 'A customer order was refunded',
-        'Order ' || new.reference || ' has been refunded. Fulfilment is closed; existing shipment and delivery records remain available as history.',
+        'Order ' || new.reference || ' has been refunded. Further fulfilment actions are closed in NBJCreative Hub; preserve existing tracking and delivery history and coordinate any in-transit parcel with the customer.',
         '/vendor/orders'
       );
     end loop;
