@@ -74,7 +74,7 @@ export default function CustomerNotificationsPage() {
     <div className="container max-w-4xl py-12 md:py-16">
       <p className="eyebrow mb-3">Your account</p>
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div><h1 className="text-4xl font-extrabold tracking-tight text-ink">Notifications</h1><p className="mt-2 text-sm text-slate-500">Marketplace order updates, download alerts, review decisions and NBJ Work application updates in one place.</p></div>
+        <div><h1 className="text-4xl font-extrabold tracking-tight text-ink">Notifications</h1><p className="mt-2 text-sm text-slate-500">Marketplace order and refund updates, download alerts, review decisions and NBJ Work application updates in one place.</p></div>
         <button onClick={load} disabled={loading} className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 hover:border-teal disabled:opacity-50"><RefreshCw size={15}/>Refresh</button>
       </div>
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-100 bg-white p-5">
