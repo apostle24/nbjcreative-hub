@@ -63,6 +63,9 @@ export async function PATCH(request: Request) {
     if (action === "payout") {
       const status = body.status;
       if (!id || !["approved", "rejected", "paid"].includes(status)) return NextResponse.json({ error: "Invalid payout action." }, { status: 400 });
+      if (status === "paid" && body.confirmsExternalPayment !== true) {
+        return NextResponse.json({ error: "Confirm that the instructor transfer has already been completed outside NBJCreative Hub." }, { status: 400 });
+      }
       const { error } = await access.admin.rpc("admin_update_academy_payout", {
         p_admin_id: access.user.id,
         p_payout_id: id,
