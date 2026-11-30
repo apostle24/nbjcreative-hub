@@ -106,7 +106,7 @@ export async function POST(request: Request) {
     if (metadata.payment_type === "academy_course") {
       const academyReference = typeof metadata.academy_reference === "string" ? metadata.academy_reference : "";
       const transactionId = String(payment.id || "");
-      if (!academyReference || !transactionId || !payment.amount || !payment.currency) {
+      if (!academyReference || payment.reference !== academyReference || !transactionId || !payment.amount || !payment.currency) {
         return NextResponse.json({ error: "Verified Academy payment is missing required details." }, { status: 400 });
       }
       const admin = createAdminClient();
