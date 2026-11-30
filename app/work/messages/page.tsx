@@ -101,6 +101,8 @@ export default function WorkMessagesPage() {
 
   const heading = selected?.participants?.job?.title || selectedConversation?.job?.title || "Application conversation";
   const employerName = selected?.participants?.employer?.company_name || selectedConversation?.employer?.company_name || "Employer";
+  const applicantName = selected?.participants?.applicant?.full_name || selectedConversation?.applicant?.full_name || "Applicant";
+  const otherPartyName = selected?.applicant_id === userId ? employerName : applicantName;
 
   return <main className="min-h-screen bg-[#F5F7F8]">
     <header className="border-b border-slate-200 bg-white"><div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-5">
@@ -127,7 +129,7 @@ export default function WorkMessagesPage() {
         <section className="flex min-h-[620px] flex-col">
           {!selected ? <div className="grid flex-1 place-items-center p-8 text-center"><div><MessageCircle className="mx-auto text-slate-300" size={42}/><h2 className="mt-4 font-extrabold text-slate-800">Select a conversation</h2><p className="mt-2 text-sm text-slate-500">Choose a conversation on the left to read and reply.</p></div></div> :
             <>
-              <div className="border-b border-slate-100 px-5 py-4"><h2 className="font-extrabold text-slate-900">{heading}</h2><p className="mt-1 text-xs text-slate-500">{employerName} · Application-related private messages</p></div>
+              <div className="border-b border-slate-100 px-5 py-4"><h2 className="font-extrabold text-slate-900">{heading}</h2><p className="mt-1 text-xs text-slate-500">{otherPartyName} · Application-related private messages</p></div>
               <div className="flex-1 space-y-3 overflow-y-auto bg-slate-50/70 p-5">
                 {messages.length===0?<p className="py-12 text-center text-sm text-slate-500">Start the conversation with a message.</p>:messages.map(message=><div key={message.id} className={"flex "+(message.sender_id===userId?"justify-end":"justify-start")}>
                   <div className={"max-w-[85%] rounded-2xl px-4 py-3 shadow-sm "+(message.sender_id===userId?"rounded-br-md bg-teal-700 text-white":"rounded-bl-md border border-slate-200 bg-white text-slate-800")}>
