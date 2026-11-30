@@ -53,7 +53,16 @@ export default function EmployerApplicationsPage() {
     const mapped=(rows??[]).map((a:any)=>({...a,job:jobMap.get(a.job_id)??null})) as Application[];
     setApplications(mapped);
     const { data: engagementRows } = await supabase.from("work_engagements").select("id,application_id,title,currency,total_amount,status,work_engagement_milestones(id,title,description,amount,sequence,due_date,status,submission_note,submission_url,revision_note,work_milestone_payments(status,reference))").in("application_id", mapped.map(a=>a.id)).order("sequence", { foreignTable: "work_engagement_milestones", ascending: true });
-    setEngagementStatuses(Object.fromEntries((engagementRows||[]).map((item:any)=>[item.application_id,item as EngagementSummary])));
+    const normalizedEngagements = (engagementRows || []).map((item: any) => ({
+      ...item,
+      milestones: (item.work_engagement_milestones || []).map((milestone: any) => ({
+        ...milestone,
+        payment: Array.isArray(milestone.work_milestone_payments)
+          ? milestone.work_milestone_payments[0] ?? null
+          : milestone.work_milestone_payments ?? null
+      }))
+    }));
+    setEngagementStatuses(Object.fromEntries(normalizedEngagements.map((item: any) => [item.application_id, item as EngagementSummary])));
     setDrafts(Object.fromEntries(mapped.map(a=>[a.id,{
       status:a.status==="submitted"?"viewed":a.status,
       note:a.employer_note??"",score:a.quality_score?.toString()??"",
