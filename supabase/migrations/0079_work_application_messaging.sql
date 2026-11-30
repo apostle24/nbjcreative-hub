@@ -34,6 +34,8 @@ create index work_application_messages_unread_idx
 alter table public.work_application_conversations enable row level security;
 alter table public.work_application_messages enable row level security;
 
+revoke all on public.work_application_conversations from anon, authenticated;
+revoke all on public.work_application_messages from anon, authenticated;
 grant select on public.work_application_conversations to authenticated;
 grant select on public.work_application_messages to authenticated;
 grant all on public.work_application_conversations to service_role;
