@@ -103,6 +103,20 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Paystack transaction is not verified." }, { status: 409 });
     }
     const metadata = payment.metadata || {};
+    if (metadata.payment_type === "work_milestone") {
+      const workReference = typeof metadata.work_reference === "string" ? metadata.work_reference : "";
+      const transactionId = String(payment.id || "");
+      if (!workReference || payment.reference !== workReference || !transactionId || !payment.amount || !payment.currency) {
+        return NextResponse.json({ error: "Verified Work payment is missing required details." }, { status: 400 });
+      }
+      const admin = createAdminClient();
+      const { data, error } = await admin.rpc("fulfill_work_milestone_payment", {
+        p_reference: workReference, p_transaction_id: transactionId,
+        p_amount_subunits: Number(payment.amount), p_currency: String(payment.currency)
+      });
+      if (error || !data?.[0]) return NextResponse.json({ error: "Verified Work milestone payment could not be recorded." }, { status: 500 });
+      return NextResponse.json({ received: true, processed: true, type: "work_milestone" });
+    }
     if (metadata.payment_type === "academy_course") {
       const academyReference = typeof metadata.academy_reference === "string" ? metadata.academy_reference : "";
       const transactionId = String(payment.id || "");
