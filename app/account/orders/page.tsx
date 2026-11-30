@@ -185,7 +185,9 @@ export default function OrderHistoryPage() {
                     const result = await response.json();
                     if (!response.ok) throw new Error(result.error || "Could not submit refund request.");
                     setRefunds(current => [result.refund, ...current]);
-                    setServiceNotice("Your refund request has been submitted for administrator review.");
+                    setServiceNotice(result.manualReviewRequired
+                      ? "Your refund request has been recorded for manual seller-settlement review. No refund has been sent; an administrator must reconcile the seller payout before proceeding."
+                      : "Your refund request has been submitted for administrator review.");
                   } catch (e) { setError(e instanceof Error ? e.message : "Could not submit refund request."); }
                   finally { setRefundBusy(null); }
                 }} disabled={refundBusy === order.id} className="rounded-full border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-700 disabled:opacity-50">{refundBusy === order.id ? "Submitting..." : "Request full refund"}</button></div>}
