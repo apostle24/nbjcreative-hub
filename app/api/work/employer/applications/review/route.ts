@@ -41,7 +41,7 @@ export async function POST(request: Request) {
     const admin = createAdminClient();
     const { data: application, error: lookupError } = await admin
       .from("work_job_applications")
-      .select("id,job_id,work_job_posts!inner(employer_id,work_employer_profiles!inner(owner_id))")
+      .select("id,job_id,applicant_id,status,interview_at,work_job_posts!inner(title,employer_id,work_employer_profiles!inner(owner_id))")
       .eq("id", applicationId)
       .maybeSingle();
 
@@ -68,7 +68,28 @@ export async function POST(request: Request) {
 
     if (saveError) return NextResponse.json({ ok: false, error: "Could not save the hiring update." }, { status: 500 });
     if (!saved) return NextResponse.json({ ok: false, error: "The application update was not confirmed." }, { status: 409 });
-    return NextResponse.json({ ok: true, application: saved });
+
+    const previousInterviewAt = application.interview_at ? new Date(application.interview_at).getTime() : null;
+    const nextInterviewAt = saved.interview_at ? new Date(saved.interview_at).getTime() : null;
+    const hiringChanged = application.status !== saved.status || previousInterviewAt !== nextInterviewAt;
+    let notificationSent = false;
+    if (hiringChanged) {
+      const jobTitle = Array.isArray(job) ? job[0]?.title : job?.title;
+      const statusLabel = status === "interviewing" ? "invited to interview" : status;
+      const interviewDetail = status === "interviewing" && saved.interview_at
+        ? ` Your interview is scheduled for ${new Date(saved.interview_at).toLocaleString("en", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })} (UTC).`
+        : "";
+      const { error: notificationError } = await admin.from("customer_notifications").insert({
+        customer_id: application.applicant_id,
+        notification_type: "work_application",
+        title: "Your job application has been updated",
+        message: `The employer has ${statusLabel} your application for ${jobTitle || "a job opportunity"}.${interviewDetail}`,
+        action_url: "/account/work-applications"
+      });
+      notificationSent = !notificationError;
+      if (notificationError) console.error("Could not notify applicant about hiring update:", notificationError);
+    }
+    return NextResponse.json({ ok: true, application: saved, notificationSent });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unexpected application review error.";
     return NextResponse.json({ ok: false, error: message }, { status: 500 });
