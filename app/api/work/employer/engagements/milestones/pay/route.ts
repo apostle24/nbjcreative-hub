@@ -36,7 +36,7 @@ export async function POST(request: Request) {
       .select("id,reference,status").eq("milestone_id", milestone.id).maybeSingle();
     if (existingError) return NextResponse.json({ error: "Could not check milestone payment status." }, { status: 500 });
     if (existing?.status === "paid") return NextResponse.json({ error: "This milestone has already been paid." }, { status: 409 });
-    if (existing?.status === "pending") return NextResponse.json({ error: "A payment session already exists. Complete or contact support about that payment before trying again.", reference: existing.reference }, { status: 409 });
+    if (existing?.status === "pending") return NextResponse.json({ error: "A payment session already exists. Use Check payment status or complete the existing checkout; do not pay again.", reference: existing.reference }, { status: 409 });
 
     const amount = Math.round(Number(milestone.amount) * 100);
     const currency = String(engagement.currency).trim().toUpperCase();
@@ -47,10 +47,13 @@ export async function POST(request: Request) {
     if (userError || !email) return NextResponse.json({ error: "Your account needs a valid email address for Paystack checkout." }, { status: 400 });
 
     const reference = "NBJW-" + crypto.randomUUID().replace(/-/g,"").toUpperCase();
-    const { error: insertError } = await admin.from("work_milestone_payments").insert({
+    const paymentRecord = {
       milestone_id: milestone.id, engagement_id: engagement.id, employer_id: auth.user.id,
       freelancer_id: engagement.applicant_id, reference, amount: milestone.amount, currency, status: "pending"
-    });
+    };
+    const { error: insertError } = existing
+      ? await admin.from("work_milestone_payments").update(paymentRecord).eq("id", existing.id).eq("status", "failed")
+      : await admin.from("work_milestone_payments").insert(paymentRecord);
     if (insertError) return NextResponse.json({ error: "A payment record already exists or could not be created. Refresh before retrying." }, { status: 409 });
 
     const siteUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim() || "https://nbjcreative-hub.onrender.com";
