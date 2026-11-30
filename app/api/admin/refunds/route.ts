@@ -12,7 +12,7 @@ export async function GET() {
   const auth = await requireAdmin();
   if (auth.error) return auth.error;
   const { data, error } = await auth.admin!.from("marketplace_refund_requests")
-    .select("id,order_id,customer_id,original_transaction_id,refund_reference,amount,currency,reason,customer_note,status,admin_id,admin_note,paystack_status,paystack_refund_id,requested_at,reviewed_at,processed_at,orders(reference,customer_email)")
+    .select("id,order_id,customer_id,original_transaction_id,refund_reference,amount,currency,reason,customer_note,status,admin_id,admin_note,paystack_status,paystack_refund_id,seller_settlement_conflict_at_request,seller_settlement_reconciled_at,seller_settlement_reconciled_by,requested_at,reviewed_at,processed_at,orders(reference,customer_email)")
     .order("requested_at", { ascending: false }).limit(500);
   if (error) return NextResponse.json({ error: "Could not load refund requests." }, { status: 500 });
   return NextResponse.json({ refunds: data ?? [] });
@@ -32,7 +32,7 @@ export async function PATCH(request: Request) {
     }
 
     const { data: current, error: readError } = await auth.admin!.from("marketplace_refund_requests")
-      .select("id,status,original_transaction_id,refund_reference,amount,currency,customer_note,reason")
+      .select("id,order_id,status,original_transaction_id,refund_reference,amount,currency,customer_note,reason,seller_settlement_conflict_at_request")
       .eq("id", id).maybeSingle();
     if (readError) return NextResponse.json({ error: "Could not read refund request." }, { status: 500 });
     if (!current) return NextResponse.json({ error: "Refund request not found." }, { status: 404 });
@@ -50,10 +50,43 @@ export async function PATCH(request: Request) {
     const secret = process.env.PAYSTACK_SECRET_KEY;
     if (!secret) return NextResponse.json({ error: "Paystack is not configured on the server." }, { status: 503 });
 
+    // Re-check seller settlements at approval time; a payout may have been created
+    // after the customer submitted the request.
+    const { data: items, error: itemsError } = await auth.admin!.from("order_items")
+      .select("vendor_id,currency").eq("order_id", current.order_id);
+    if (itemsError || !items?.length) return NextResponse.json({ error: "Could not verify the order's seller settlement." }, { status: 503 });
+    const vendorIds = [...new Set(items.map(item => item.vendor_id).filter(Boolean))];
+    const vendorCurrencies = new Set(items.filter(item => item.vendor_id && item.currency)
+      .map(item => String(item.vendor_id) + ":" + String(item.currency).trim().toUpperCase()));
+    let settlementConflict = false;
+    if (vendorIds.length) {
+      const { data: payouts, error: payoutError } = await auth.admin!.from("vendor_payout_requests")
+        .select("vendor_id,currency,status").in("vendor_id", vendorIds).in("status", ["pending", "approved", "paid"]);
+      if (payoutError) return NextResponse.json({ error: "Could not verify current seller payouts." }, { status: 503 });
+      settlementConflict = (payouts ?? []).some(payout =>
+        vendorCurrencies.has(String(payout.vendor_id) + ":" + String(payout.currency).trim().toUpperCase())
+      );
+    }
+    if (settlementConflict && body?.confirmsSellerSettlementReconciled !== true) {
+      return NextResponse.json({
+        error: "A seller payout is pending, approved or already paid. Before sending this refund, confirm that the seller settlement has been recovered or otherwise reconciled outside NBJCreative Hub.",
+        requiresSellerSettlementConfirmation: true
+      }, { status: 409 });
+    }
+
     // Claim the request before contacting Paystack. If the network times out,
     // the stable refund reference can be looked up instead of issuing a second refund.
+    const now = new Date().toISOString();
+    const claimUpdate: Record<string, unknown> = {
+      status: "processing", admin_id: auth.userId, admin_note: adminNote || null,
+      reviewed_at: now, updated_at: now
+    };
+    if (settlementConflict) {
+      claimUpdate.seller_settlement_reconciled_at = now;
+      claimUpdate.seller_settlement_reconciled_by = auth.userId;
+    }
     const { data: claimed, error: claimError } = await auth.admin!.from("marketplace_refund_requests")
-      .update({ status: "processing", admin_id: auth.userId, admin_note: adminNote || null, reviewed_at: new Date().toISOString(), updated_at: new Date().toISOString() })
+      .update(claimUpdate)
       .eq("id", id).eq("status", "requested").select("id").maybeSingle();
     if (claimError || !claimed) return NextResponse.json({ error: "This refund request could not be approved. Refresh and try again." }, { status: 409 });
 

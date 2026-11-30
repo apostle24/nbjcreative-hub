@@ -11,7 +11,7 @@ export async function GET() {
     if (!user) return NextResponse.json({ error: "Please sign in to view refund requests." }, { status: 401 });
     const admin = createAdminClient();
     const { data, error } = await admin.from("marketplace_refund_requests")
-      .select("id,order_id,refund_reference,amount,currency,reason,customer_note,status,admin_note,requested_at,reviewed_at,processed_at")
+      .select("id,order_id,refund_reference,amount,currency,reason,customer_note,status,requested_at,reviewed_at,processed_at")
       .eq("customer_id", user.id).order("requested_at", { ascending: false });
     if (error) return NextResponse.json({ error: "Could not load refund requests." }, { status: 500 });
     return NextResponse.json({ refunds: data ?? [] });
@@ -79,20 +79,16 @@ export async function POST(request: Request) {
       items.filter(item => item.vendor_id && item.currency)
         .map(item => String(item.vendor_id) + ":" + String(item.currency).trim().toUpperCase())
     );
+    let settlementConflict = false;
     if (vendorIds.length) {
       const { data: sellerPayouts, error: payoutError } = await admin.from("vendor_payout_requests")
         .select("vendor_id,currency,status")
         .in("vendor_id", vendorIds)
         .in("status", ["pending", "approved", "paid"]);
       if (payoutError) return NextResponse.json({ error: "Vendor settlement status could not be checked. Please try again." }, { status: 503 });
-      const settlementConflict = (sellerPayouts ?? []).some(payout =>
+      settlementConflict = (sellerPayouts ?? []).some(payout =>
         orderVendorCurrencies.has(String(payout.vendor_id) + ":" + String(payout.currency).trim().toUpperCase())
       );
-      if (settlementConflict) {
-        return NextResponse.json({
-          error: "This order needs manual refund review because at least one seller has a pending, approved or completed payout in the same currency. Contact support so the seller settlement can be reconciled before any refund is sent."
-        }, { status: 409 });
-      }
     }
 
     const refundReference = "NBJRF-" + crypto.randomUUID().replace(/-/g, "").toUpperCase();
@@ -100,7 +96,8 @@ export async function POST(request: Request) {
       .insert({
         order_id: order.id, customer_id: user.id, original_transaction_id: String(transactionId),
         original_transaction_reference: verifiedPayment.reference, refund_reference: refundReference, amount: order.amount, currency: order.currency,
-        reason, customer_note: note || null
+        reason, customer_note: note || null,
+        seller_settlement_conflict_at_request: settlementConflict
       })
       .select("id,order_id,refund_reference,amount,currency,reason,customer_note,status,requested_at")
       .single();
@@ -109,7 +106,7 @@ export async function POST(request: Request) {
       if (insertError.code === "23505") return NextResponse.json({ error: "A refund request already exists for this order." }, { status: 409 });
       return NextResponse.json({ error: "Could not submit your refund request." }, { status: 500 });
     }
-    return NextResponse.json({ ok: true, refund }, { status: 201 });
+    return NextResponse.json({ ok: true, refund, manualReviewRequired: settlementConflict }, { status: 201 });
   } catch {
     return NextResponse.json({ error: "Unable to submit this refund request." }, { status: 500 });
   }
