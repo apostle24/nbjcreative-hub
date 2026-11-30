@@ -60,11 +60,16 @@ export async function GET(request: Request) {
 
     const { data: employerProfile } = await admin.from("work_employer_profiles")
       .select("id").eq("owner_id", user.id).maybeSingle();
-    const requests = [admin.from("work_application_conversations").select("id,application_id,employer_id,applicant_id,last_message_at,created_at").eq("applicant_id", user.id)];
-    if (employerProfile?.id) requests.push(admin.from("work_application_conversations").select("id,application_id,employer_id,applicant_id,last_message_at,created_at").eq("employer_id", employerProfile.id));
-    const results = await Promise.all(requests);
-    if (results.some(result => result.error)) return NextResponse.json({ ok: false, error: "Could not load your inbox." }, { status: 500 });
-    const conversations = Array.from(new Map(results.flatMap(result => result.data || []).map(row => [row.id, row])).values())
+    const applicantQuery = admin.from("work_application_conversations").select("id,application_id,employer_id,applicant_id,last_message_at,created_at").eq("applicant_id", user.id);
+    const employerQuery = employerProfile?.id
+      ? admin.from("work_application_conversations").select("id,application_id,employer_id,applicant_id,last_message_at,created_at").eq("employer_id", employerProfile.id)
+      : null;
+    const [applicantResult, employerResult] = await Promise.all([
+      applicantQuery,
+      employerQuery || Promise.resolve({ data: [], error: null })
+    ]);
+    if (applicantResult.error || employerResult.error) return NextResponse.json({ ok: false, error: "Could not load your inbox." }, { status: 500 });
+    const conversations = Array.from(new Map([...(applicantResult.data || []), ...(employerResult.data || [])].map(row => [row.id, row])).values())
       .sort((a, b) => new Date(b.last_message_at).getTime() - new Date(a.last_message_at).getTime()).slice(0, 100);
     if (!conversations.length) return NextResponse.json({ ok: true, conversations: [] });
 
@@ -88,7 +93,7 @@ export async function GET(request: Request) {
     const appMap = new Map((appsResult.data || []).map(row => [row.id, row]));
     const jobMap = new Map((jobs || []).map(row => [row.id, row]));
     const employerMap = new Map((employersResult.data || []).map(row => [row.id, row]));
-    const latestMap = new Map<string, typeof messagesResult.data[number]>();
+    const latestMap = new Map<string, any>();
     for (const message of messagesResult.data || []) if (!latestMap.has(message.conversation_id)) latestMap.set(message.conversation_id, message);
     const unreadMap = new Map<string, number>();
     for (const row of unreadResult.data || []) unreadMap.set(row.conversation_id, (unreadMap.get(row.conversation_id) || 0) + 1);
