@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, BriefcaseBusiness, CalendarDays, CheckCircle2, Clock3, RefreshCw, Search } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 
-type EngagementMilestone = { id:string; title:string; description:string|null; amount:number|string; sequence:number; due_date:string|null; status:string; submission_note:string|null; submission_url:string|null; revision_note:string|null; submitted_at:string|null; };
+type EngagementMilestone = { id:string; title:string; description:string|null; amount:number|string; sequence:number; due_date:string|null; status:string; submission_note:string|null; submission_url:string|null; revision_note:string|null; submitted_at:string|null; payment?:{status:string}|null; };
 type Engagement = { id:string; application_id:string; title:string; scope_of_work:string; currency:string; total_amount:number|string; terms:string|null; start_date:string|null; target_completion_date:string|null; status:string; offered_at:string; milestones:EngagementMilestone[]; };
 
 type Application = {
@@ -74,7 +74,7 @@ export default function WorkApplicationsPage() {
       const applicationIds = (data || []).map((item: any) => item.id);
       if (applicationIds.length) {
         const { data: offers, error: offersError } = await supabase.from("work_engagements")
-          .select("id,application_id,title,scope_of_work,currency,total_amount,terms,start_date,target_completion_date,status,offered_at,work_engagement_milestones(id,title,description,amount,sequence,due_date,status,submission_note,submission_url,revision_note,submitted_at)")
+          .select("id,application_id,title,scope_of_work,currency,total_amount,terms,start_date,target_completion_date,status,offered_at,work_engagement_milestones(id,title,description,amount,sequence,due_date,status,submission_note,submission_url,revision_note,submitted_at,work_milestone_payments(status))")
           .in("application_id", applicationIds).order("sequence", { foreignTable: "work_engagement_milestones", ascending: true });
         if (offersError) throw offersError;
         setEngagements((offers || []) as unknown as Engagement[]);
@@ -210,7 +210,8 @@ export default function WorkApplicationsPage() {
               {m.submission_note && <p className="mt-3 whitespace-pre-wrap rounded-lg bg-slate-50 p-3 text-sm text-slate-700">{m.submission_note}</p>}
               {m.submission_url && <a href={m.submission_url} target="_blank" rel="noreferrer" className="mt-2 inline-block text-xs font-bold text-teal-700 underline">Open submitted deliverable ↗</a>}
               {m.revision_note && <p className="mt-2 rounded-lg bg-amber-50 p-3 text-xs leading-5 text-amber-900"><strong>Employer requested changes:</strong> {m.revision_note}</p>}
-              {offer.status === "accepted" && ["planned","in_progress","revision_requested"].includes(m.status) && <div className="mt-3 space-y-2 border-t border-slate-100 pt-3">
+              {offer.status === "accepted" && <p className={"mt-3 text-xs font-semibold " + (m.payment?.status === "paid" ? "text-emerald-700" : "text-amber-700")}>Milestone payment: {m.payment?.status === "paid" ? "confirmed — you may begin or submit this milestone" : "waiting for the employer to pay before work begins"}</p>}
+              {offer.status === "accepted" && m.payment?.status === "paid" && ["planned","in_progress","revision_requested"].includes(m.status) && <div className="mt-3 space-y-2 border-t border-slate-100 pt-3">
                 <label className="block text-xs font-semibold text-slate-700">Submission summary<textarea rows={3} maxLength={10000} value={milestoneDrafts[m.id]?.note ?? ""} onChange={e=>setMilestoneDrafts(current=>({...current,[m.id]:{note:e.target.value,url:current[m.id]?.url??""}}))} placeholder="Describe the work completed and how it meets the milestone..." className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2.5"/></label>
                 <label className="block text-xs font-semibold text-slate-700">Deliverable link (optional, HTTPS)<input type="url" value={milestoneDrafts[m.id]?.url ?? ""} onChange={e=>setMilestoneDrafts(current=>({...current,[m.id]:{note:current[m.id]?.note??"",url:e.target.value}}))} placeholder="https://" className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2.5"/></label>
                 <button type="button" onClick={()=>submitMilestone(m)} disabled={milestoneBusy===m.id || (milestoneDrafts[m.id]?.note??"").trim().length<10} className="rounded-lg bg-teal-700 px-4 py-2.5 text-xs font-bold text-white disabled:opacity-50">{milestoneBusy===m.id?"Submitting...":"Submit milestone for review"}</button>
@@ -219,7 +220,7 @@ export default function WorkApplicationsPage() {
               {m.status === "approved" && <p className="mt-3 text-xs font-semibold text-emerald-800">This milestone has been approved.</p>}
             </div>)}</div>
             {offer.status === "offered" && <div className="mt-4 flex flex-wrap gap-2"><button type="button" onClick={() => respondToOffer(offer,"accepted")} disabled={respondingId===offer.id} className="rounded-lg bg-teal-700 px-4 py-2.5 text-xs font-bold text-white disabled:opacity-50">{respondingId===offer.id?"Saving...":"Accept offer"}</button><button type="button" onClick={() => respondToOffer(offer,"declined")} disabled={respondingId===offer.id} className="rounded-lg border border-rose-200 bg-white px-4 py-2.5 text-xs font-bold text-rose-700 disabled:opacity-50">Decline offer</button></div>}
-            {offer.status === "accepted" && <p className="mt-3 text-xs font-semibold text-teal-900">You accepted this engagement. The employer can now coordinate the project with you. Payment is not processed by this offer.</p>}
+            {offer.status === "accepted" && <p className="mt-3 text-xs font-semibold text-teal-900">You accepted this engagement. Each milestone is funded through Paystack before work begins; approved and paid milestones are recorded as your earnings.</p>}
           </section>)}
           {app.interview_at && <div className="mt-4 flex items-center gap-2 rounded-xl bg-teal-50 p-3 text-sm font-semibold text-teal-900"><CalendarDays size={17}/> Interview scheduled: {new Date(app.interview_at).toLocaleString()}</div>}
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4 text-xs text-slate-500">
