@@ -6,6 +6,8 @@ import { createClient } from "@/lib/supabase/client";
 
 type CandidateSnapshot = { fullName: string; professionalHeadline: string | null; professionalSummary: string | null; location: string | null; country: string | null; skills: string[]; experienceYears: number | null; education: string | null; certifications: string | null; websiteUrl: string | null; linkedinUrl: string | null; portfolioUrl: string | null };
 
+type EngagementMilestone = { id:string; title:string; description:string|null; amount:number|string; sequence:number; due_date:string|null; status:string; submission_note:string|null; submission_url:string|null; revision_note:string|null; };
+type EngagementSummary = { id:string; application_id:string; title:string; currency:string; total_amount:number|string; status:string; milestones:EngagementMilestone[] };
 type Application = {
   id: string; job_id: string; applicant_id: string; cover_letter: string;
   status: string; employer_note: string | null; quality_score: number | null;
@@ -25,7 +27,9 @@ export default function EmployerApplicationsPage() {
   const [busy,setBusy] = useState("");
   const [cvBusy,setCvBusy] = useState("");
   const [candidateProfiles,setCandidateProfiles] = useState<Record<string,CandidateSnapshot | null>>({});
-  const [engagementStatuses,setEngagementStatuses] = useState<Record<string,{id:string;status:string}>>({});
+  const [engagementStatuses,setEngagementStatuses] = useState<Record<string,EngagementSummary>>({});
+  const [revisionDrafts,setRevisionDrafts] = useState<Record<string,string>>({});
+  const [milestoneBusy,setMilestoneBusy] = useState("");
   const [profileBusy,setProfileBusy] = useState("");
   const [error,setError] = useState("");
   const [notice,setNotice] = useState("");
@@ -48,8 +52,8 @@ export default function EmployerApplicationsPage() {
     const jobMap=new Map(jobRows.map(j=>[j.id,{title:j.title,slug:j.slug}]));
     const mapped=(rows??[]).map((a:any)=>({...a,job:jobMap.get(a.job_id)??null})) as Application[];
     setApplications(mapped);
-    const { data: engagementRows } = await supabase.from("work_engagements").select("id,application_id,status").in("application_id", mapped.map(a=>a.id));
-    setEngagementStatuses(Object.fromEntries((engagementRows||[]).map((item:any)=>[item.application_id,{id:item.id,status:item.status}])));
+    const { data: engagementRows } = await supabase.from("work_engagements").select("id,application_id,title,currency,total_amount,status,work_engagement_milestones(id,title,description,amount,sequence,due_date,status,submission_note,submission_url,revision_note)").in("application_id", mapped.map(a=>a.id)).order("sequence", { foreignTable: "work_engagement_milestones", ascending: true });
+    setEngagementStatuses(Object.fromEntries((engagementRows||[]).map((item:any)=>[item.application_id,item as EngagementSummary])));
     setDrafts(Object.fromEntries(mapped.map(a=>[a.id,{
       status:a.status==="submitted"?"viewed":a.status,
       note:a.employer_note??"",score:a.quality_score?.toString()??"",
@@ -71,6 +75,25 @@ export default function EmployerApplicationsPage() {
     if(!response.ok||!result.ok)setError(result.error||"We couldn't save this review.");
     else {setNotice("Application review saved.");await load();}
     setBusy("");
+  }
+
+  async function reviewMilestone(milestoneId:string, decision:"approve"|"request_revision") {
+    const revisionNote = (revisionDrafts[milestoneId] || "").trim();
+    if (decision === "request_revision" && revisionNote.length < 5) { setError("Please explain the changes requested before sending this back."); return; }
+    const prompt = decision === "approve" ? "Approve this milestone submission?" : "Request revisions to this milestone?";
+    if (!window.confirm(prompt)) return;
+    setMilestoneBusy(milestoneId); setError(""); setNotice("");
+    try {
+      const response = await fetch("/api/work/employer/engagements/milestones/review", {
+        method:"POST", headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({milestoneId,decision,revisionNote})
+      });
+      const result = await response.json().catch(()=>({}));
+      if (!response.ok || !result.ok) throw new Error(result.error || "Could not review this milestone.");
+      setNotice(decision === "approve" ? "Milestone approved." : "Revision request sent to the candidate.");
+      await load();
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not review this milestone."); }
+    finally { setMilestoneBusy(""); }
   }
 
   async function loadCandidateProfile(applicationId:string){
@@ -117,6 +140,21 @@ export default function EmployerApplicationsPage() {
     {notice&&<p role="status" className="mt-5 rounded-xl bg-teal-50 p-4 text-sm text-teal-800">{notice}</p>}
     <section className="mt-5 space-y-4">{visible.length===0?<div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">No applications in this view yet. Applications submitted to your NBJ Work listings will appear here.</div>:visible.map(a=><article key={a.id} className="rounded-2xl border border-slate-200 bg-white p-6">
       <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-lg font-extrabold text-slate-900">{a.job?.title??"Opportunity"}</h2><p className="mt-1 text-xs text-slate-500">Applicant reference: {a.applicant_id.slice(0,8)} · Received {new Date(a.created_at).toLocaleString()}</p><span className="mt-3 inline-flex rounded-full bg-slate-100 px-3 py-1 text-xs font-bold capitalize text-slate-700">{a.status}</span></div><div className="flex flex-wrap items-center gap-3"><Link href={a.job?"/work/"+a.job.slug:"/work"} className="text-xs font-bold text-teal-700 hover:underline">View listing</Link><Link href={"/work/messages?applicationId="+a.id} className="rounded-lg border border-teal-200 bg-teal-50 px-3 py-2 text-xs font-bold text-teal-800 hover:bg-teal-100">Message applicant</Link>{a.status==="accepted"&&!engagementStatuses[a.id]&&<Link href={"/work/employer/engagements/new?applicationId="+a.id} className="rounded-lg bg-slate-900 px-3 py-2 text-xs font-bold text-white hover:bg-teal-700">Create paid-work offer</Link>}{a.status==="accepted"&&engagementStatuses[a.id]&&<span className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold capitalize text-slate-700">Offer: {engagementStatuses[a.id].status}</span>}</div></div>
+      {engagementStatuses[a.id]&&<section className="mt-5 rounded-xl border border-teal-200 bg-teal-50/50 p-4">
+        <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-wide text-teal-800">Paid-work engagement</p><h3 className="mt-1 font-extrabold text-slate-900">{engagementStatuses[a.id].title}</h3><p className="mt-1 text-sm font-bold text-slate-700">{new Intl.NumberFormat("en",{style:"currency",currency:engagementStatuses[a.id].currency.trim()}).format(Number(engagementStatuses[a.id].total_amount))}</p></div><span className="rounded-full bg-white px-3 py-1 text-xs font-bold capitalize text-slate-700">{engagementStatuses[a.id].status}</span></div>
+        <div className="mt-4 space-y-3">{engagementStatuses[a.id].milestones.map(m=><div key={m.id} className="rounded-lg bg-white p-3">
+          <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="text-sm font-bold text-slate-800">{m.sequence}. {m.title}</p>{m.description&&<p className="mt-1 text-xs text-slate-500">{m.description}</p>}</div><span className="text-xs font-bold capitalize text-teal-800">{m.status.replaceAll("_"," ")}</span></div>
+          {m.submission_note&&<p className="mt-3 whitespace-pre-wrap rounded-lg bg-slate-50 p-3 text-sm text-slate-700">{m.submission_note}</p>}
+          {m.submission_url&&<a href={m.submission_url} target="_blank" rel="noreferrer" className="mt-2 inline-block text-xs font-bold text-teal-700 underline">Open candidate deliverable ↗</a>}
+          {m.status==="submitted"&&<div className="mt-3 space-y-2 border-t border-slate-100 pt-3">
+            <label className="block text-xs font-semibold text-slate-700">Feedback (required when requesting changes)<textarea rows={2} maxLength={5000} value={revisionDrafts[m.id]??""} onChange={e=>setRevisionDrafts(current=>({...current,[m.id]:e.target.value}))} placeholder="Explain what needs to be revised..." className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2.5"/></label>
+            <div className="flex flex-wrap gap-2"><button type="button" onClick={()=>reviewMilestone(m.id,"approve")} disabled={milestoneBusy===m.id} className="rounded-lg bg-teal-700 px-4 py-2.5 text-xs font-bold text-white disabled:opacity-50">{milestoneBusy===m.id?"Saving...":"Approve milestone"}</button><button type="button" onClick={()=>reviewMilestone(m.id,"request_revision")} disabled={milestoneBusy===m.id || (revisionDrafts[m.id]??"").trim().length<5} className="rounded-lg border border-amber-200 bg-white px-4 py-2.5 text-xs font-bold text-amber-800 disabled:opacity-50">Request revision</button></div>
+          </div>}
+          {m.revision_note&&<p className="mt-2 rounded-lg bg-amber-50 p-3 text-xs text-amber-900"><strong>Last revision request:</strong> {m.revision_note}</p>}
+        </div>)}</div>
+        {engagementStatuses[a.id].status==="completed"&&<p className="mt-3 text-xs font-semibold text-emerald-800">All engagement milestones have been approved.</p>}
+        <p className="mt-3 text-xs text-slate-500">Milestone approval records delivery acceptance only; it does not confirm payment.</p>
+      </section>}
       <div className="mt-5 rounded-xl bg-slate-50 p-4"><p className="text-xs font-bold uppercase tracking-wide text-slate-500">Applicant's response</p><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-700">{a.cover_letter}</p></div>
       <div className="mt-4">
         <button type="button" onClick={()=>loadCandidateProfile(a.id)} disabled={profileBusy===a.id} className="min-h-11 rounded-lg border border-teal-200 bg-teal-50 px-4 py-2.5 text-xs font-bold text-teal-800 hover:bg-teal-100 disabled:opacity-60">{profileBusy===a.id?"Loading profile...":candidateProfiles[a.id]?"Refresh candidate profile":"View candidate professional profile"}</button>
