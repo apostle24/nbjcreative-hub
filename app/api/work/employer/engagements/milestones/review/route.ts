@@ -34,21 +34,18 @@ export async function POST(request: Request) {
     if (engagement.status !== "accepted" || milestone.status !== "submitted")
       return NextResponse.json({ ok: false, error: "Only submitted milestones in an accepted engagement can be reviewed." }, { status: 409 });
 
-    const update = decision === "approve"
-      ? { status: "approved", approved_at: new Date().toISOString(), completed_at: new Date().toISOString(), revision_note: null }
-      : { status: "revision_requested", revision_note: revisionNote, approved_at: null, completed_at: null };
-    const { data: saved, error: updateError } = await admin.from("work_engagement_milestones")
-      .update(update).eq("id", milestoneId).eq("engagement_id", engagement.id).eq("status", "submitted")
-      .select("id").maybeSingle();
-    if (updateError) return NextResponse.json({ ok: false, error: "Could not save the milestone review." }, { status: 500 });
-    if (!saved) return NextResponse.json({ ok: false, error: "This milestone was already reviewed. Refresh and check its status." }, { status: 409 });
-
     if (decision === "approve") {
-      const { data: milestones, error: listError } = await admin.from("work_engagement_milestones")
-        .select("status").eq("engagement_id", engagement.id);
-      if (!listError && milestones?.length && milestones.every(item => item.status === "approved")) {
-        await admin.from("work_engagements").update({ status: "completed" }).eq("id", engagement.id).eq("status", "accepted");
-      }
+      const { data: approved, error: approvalError } = await admin.rpc("approve_work_milestone_and_create_earning", {
+        p_milestone_id: milestoneId, p_employer_id: auth.user.id
+      });
+      if (approvalError || approved !== true) return NextResponse.json({ ok: false, error: approvalError?.message || "Milestone approval could not be recorded. Confirm the milestone has been paid." }, { status: 409 });
+    } else {
+      const { data: saved, error: updateError } = await admin.from("work_engagement_milestones")
+        .update({ status: "revision_requested", revision_note: revisionNote, approved_at: null, completed_at: null })
+        .eq("id", milestoneId).eq("engagement_id", engagement.id).eq("status", "submitted")
+        .select("id").maybeSingle();
+      if (updateError) return NextResponse.json({ ok: false, error: "Could not save the milestone review." }, { status: 500 });
+      if (!saved) return NextResponse.json({ ok: false, error: "This milestone was already reviewed. Refresh and check its status." }, { status: 409 });
     }
 
     const { error: notificationError } = await admin.from("customer_notifications").insert({
