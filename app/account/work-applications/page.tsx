@@ -8,7 +8,9 @@ import { createClient } from "@/lib/supabase/client";
 type EngagementMilestone = { id:string; title:string; description:string|null; amount:number|string; sequence:number; due_date:string|null; status:string; submission_note:string|null; submission_url:string|null; revision_note:string|null; submitted_at:string|null; payment?:{status:string}|null; };
 type Engagement = { id:string; application_id:string; title:string; scope_of_work:string; currency:string; total_amount:number|string; terms:string|null; start_date:string|null; target_completion_date:string|null; status:string; offered_at:string; milestones:EngagementMilestone[]; };
 
-type WorkEarning = { id:string; amount:number|string; currency:string; status:string; created_at:string; };\n\ntype Application = {
+type WorkEarning = { id:string; amount:number|string; currency:string; status:string; created_at:string; };
+
+type Application = {
   id: string;
   job_id: string;
   cover_letter: string;
