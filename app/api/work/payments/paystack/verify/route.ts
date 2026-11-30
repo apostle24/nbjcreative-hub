@@ -20,17 +20,25 @@ export async function POST(request: Request) {
     });
     const result = await response.json();
     const payment = result?.data;
-    if (!response.ok || !result?.status || payment?.status !== "success" || payment.reference !== reference)
-      return NextResponse.json({ error: "Paystack has not confirmed a successful payment." }, { status: 409 });
+    if (!response.ok || !result?.status || !payment || payment.reference !== reference)
+      return NextResponse.json({ error: "We could not retrieve this Paystack transaction." }, { status: 502 });
     const metadata = payment.metadata || {};
     if (metadata.payment_type !== "work_milestone" || metadata.work_reference !== reference || metadata.employer_id !== auth.user.id)
       return NextResponse.json({ error: "This payment does not match your NBJ Work milestone." }, { status: 403 });
-
     const admin = createAdminClient();
     const { data: record, error: lookupError } = await admin.from("work_milestone_payments")
       .select("id,employer_id,reference").eq("reference", reference).maybeSingle();
     if (lookupError || !record || record.employer_id !== auth.user.id)
       return NextResponse.json({ error: "No matching milestone payment was found in your account." }, { status: 404 });
+    if (payment.status !== "success") {
+      if (payment.status === "failed" || payment.status === "abandoned") {
+        await admin.from("work_milestone_payments").update({ status: "failed" }).eq("id", record.id).eq("status", "pending");
+      }
+      return NextResponse.json({ error: payment.status === "pending" ? "Paystack is still processing this payment. Check again shortly." : "Paystack did not complete this payment. You may start a new attempt." }, { status: 409 });
+    }
+    if (metadata.payment_type !== "work_milestone" || metadata.work_reference !== reference || metadata.employer_id !== auth.user.id)
+      return NextResponse.json({ error: "This payment does not match your NBJ Work milestone." }, { status: 403 });
+
     const { data, error } = await admin.rpc("fulfill_work_milestone_payment", {
       p_reference: reference, p_transaction_id: String(payment.id),
       p_amount_subunits: Number(payment.amount), p_currency: String(payment.currency)
