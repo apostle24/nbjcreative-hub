@@ -9,6 +9,7 @@ type Conversation = {
   id: string; application_id: string; employer_id: string; applicant_id: string;
   last_message_at: string; job: { title: string; slug: string } | null;
   employer: { company_name: string; company_slug: string } | null;
+  applicant: { full_name: string } | null;
   latestMessage: { body: string; sender_id: string; created_at: string } | null;
   unreadCount: number;
 };
