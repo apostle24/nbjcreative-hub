@@ -1,8 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowLeft, MessageCircle, RefreshCw, Send } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 
@@ -16,7 +15,6 @@ type Conversation = {
 type Message = { id: string; sender_id: string; recipient_id: string; body: string; created_at: string; read_at: string | null };
 
 export default function WorkMessagesPage() {
-  const searchParams = useSearchParams();
   const [userId, setUserId] = useState("");
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [selectedId, setSelectedId] = useState("");
@@ -57,8 +55,9 @@ export default function WorkMessagesPage() {
         setUserId(user.id);
         const rows = await loadInbox();
         if (!active) return;
-        const conversationId = searchParams.get("conversationId");
-        const applicationId = searchParams.get("applicationId");
+        const params = new URLSearchParams(window.location.search);
+        const conversationId = params.get("conversationId");
+        const applicationId = params.get("applicationId");
         if (conversationId) await openConversation(conversationId);
         else if (applicationId) {
           const response = await fetch("/api/work/messages", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "open", applicationId }) });
@@ -72,7 +71,7 @@ export default function WorkMessagesPage() {
     }
     init();
     return () => { active = false; };
-  }, [loadInbox, openConversation, searchParams]);
+  }, [loadInbox, openConversation]);
 
   const selectedConversation = useMemo(() => conversations.find(item => item.id === selectedId), [conversations, selectedId]);
 
@@ -84,7 +83,7 @@ export default function WorkMessagesPage() {
     } catch (e) { setError(e instanceof Error ? e.message : "Could not refresh your inbox."); }
   }
 
-  async function sendMessage(event: React.FormEvent<HTMLFormElement>) {
+  async function sendMessage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!selected || !draft.trim()) return;
     setSending(true); setError(""); setNotice("");
