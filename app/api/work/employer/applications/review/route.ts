@@ -25,6 +25,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: false, error: "Enter a valid interview date and time." }, { status: 400 });
     }
     const interviewAt = rawInterviewAt ? new Date(rawInterviewAt).toISOString() : null;
+    if (status === "interviewing" && (!interviewAt || Date.parse(interviewAt) <= Date.now())) {
+      return NextResponse.json({ ok: false, error: "Set a future date and time before moving this application to Interview." }, { status: 400 });
+    }
 
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(applicationId)) {
       return NextResponse.json({ ok: false, error: "Invalid application reference." }, { status: 400 });
