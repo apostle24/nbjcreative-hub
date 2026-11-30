@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 
+type CandidateSnapshot = { fullName: string; professionalHeadline: string | null; professionalSummary: string | null; location: string | null; country: string | null; skills: string[]; experienceYears: number | null; education: string | null; certifications: string | null; websiteUrl: string | null; linkedinUrl: string | null; portfolioUrl: string | null };
+
 type Application = {
   id: string; job_id: string; applicant_id: string; cover_letter: string;
   status: string; employer_note: string | null; quality_score: number | null;
@@ -22,6 +24,8 @@ export default function EmployerApplicationsPage() {
   const [drafts,setDrafts] = useState<Record<string,{status:string;note:string;score:string;interviewAt:string}>>({});
   const [busy,setBusy] = useState("");
   const [cvBusy,setCvBusy] = useState("");
+  const [candidateProfiles,setCandidateProfiles] = useState<Record<string,CandidateSnapshot | null>>({});
+  const [profileBusy,setProfileBusy] = useState("");
   const [error,setError] = useState("");
   const [notice,setNotice] = useState("");
 
@@ -66,6 +70,17 @@ export default function EmployerApplicationsPage() {
     setBusy("");
   }
 
+  async function loadCandidateProfile(applicationId:string){
+    setProfileBusy(applicationId);setError("");
+    try{
+      const response=await fetch("/api/work/employer/applications/candidate-profile",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({applicationId})});
+      const result=await response.json().catch(()=>({}));
+      if(!response.ok||!result.ok){setError(result.error||"Could not load the candidate profile.");}
+      else setCandidateProfiles(current=>({...current,[applicationId]:result.profile??null}));
+    }catch{setError("Could not load the candidate profile. Please try again.");}
+    setProfileBusy("");
+  }
+
   async function openCv(applicationId:string){
     const popup=window.open("about:blank","_blank");
     if(!popup){setError("Allow pop-ups for this site to open candidate CVs.");return;}
@@ -91,6 +106,19 @@ export default function EmployerApplicationsPage() {
     <section className="mt-5 space-y-4">{visible.length===0?<div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">No applications in this view yet. Applications submitted to your NBJ Work listings will appear here.</div>:visible.map(a=><article key={a.id} className="rounded-2xl border border-slate-200 bg-white p-6">
       <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-lg font-extrabold text-slate-900">{a.job?.title??"Opportunity"}</h2><p className="mt-1 text-xs text-slate-500">Applicant reference: {a.applicant_id.slice(0,8)} · Received {new Date(a.created_at).toLocaleString()}</p><span className="mt-3 inline-flex rounded-full bg-slate-100 px-3 py-1 text-xs font-bold capitalize text-slate-700">{a.status}</span></div><Link href={a.job?"/work/"+a.job.slug:"/work"} className="text-xs font-bold text-teal-700 hover:underline">View listing</Link></div>
       <div className="mt-5 rounded-xl bg-slate-50 p-4"><p className="text-xs font-bold uppercase tracking-wide text-slate-500">Applicant's response</p><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-700">{a.cover_letter}</p></div>
+      <div className="mt-4">
+        <button type="button" onClick={()=>loadCandidateProfile(a.id)} disabled={profileBusy===a.id} className="min-h-11 rounded-lg border border-teal-200 bg-teal-50 px-4 py-2.5 text-xs font-bold text-teal-800 hover:bg-teal-100 disabled:opacity-60">{profileBusy===a.id?"Loading profile...":candidateProfiles[a.id]?"Refresh candidate profile":"View candidate professional profile"}</button>
+        {Object.prototype.hasOwnProperty.call(candidateProfiles,a.id)&&<div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
+          {candidateProfiles[a.id]?<><div className="flex flex-wrap items-start justify-between gap-2"><div><h3 className="font-extrabold text-slate-900">{candidateProfiles[a.id]!.fullName}</h3><p className="mt-1 text-sm font-semibold text-teal-800">{candidateProfiles[a.id]!.professionalHeadline||"NBJ Work candidate"}</p></div>{candidateProfiles[a.id]!.experienceYears!==null&&<span className="text-xs text-slate-500">{candidateProfiles[a.id]!.experienceYears} years' experience</span>}</div>
+            {candidateProfiles[a.id]!.professionalSummary&&<p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-slate-700">{candidateProfiles[a.id]!.professionalSummary}</p>}
+            {(candidateProfiles[a.id]!.location||candidateProfiles[a.id]!.country)&&<p className="mt-3 text-xs text-slate-500">{[candidateProfiles[a.id]!.location,candidateProfiles[a.id]!.country].filter(Boolean).join(", ")}</p>}
+            {candidateProfiles[a.id]!.skills.length>0&&<div className="mt-3 flex flex-wrap gap-2">{candidateProfiles[a.id]!.skills.map(skill=><span key={skill} className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-slate-700 ring-1 ring-slate-200">{skill}</span>)}</div>}
+            {candidateProfiles[a.id]!.education&&<p className="mt-3 text-sm text-slate-600"><strong>Education:</strong> {candidateProfiles[a.id]!.education}</p>}
+            {candidateProfiles[a.id]!.certifications&&<p className="mt-2 text-sm text-slate-600"><strong>Certifications:</strong> {candidateProfiles[a.id]!.certifications}</p>}
+            <div className="mt-3 flex flex-wrap gap-3 text-xs font-bold text-teal-800">{candidateProfiles[a.id]!.portfolioUrl&&<a href={candidateProfiles[a.id]!.portfolioUrl} target="_blank" rel="noreferrer">Portfolio ↗</a>}{candidateProfiles[a.id]!.linkedinUrl&&<a href={candidateProfiles[a.id]!.linkedinUrl} target="_blank" rel="noreferrer">LinkedIn ↗</a>}{candidateProfiles[a.id]!.websiteUrl&&<a href={candidateProfiles[a.id]!.websiteUrl} target="_blank" rel="noreferrer">Website ↗</a>}</div>
+          </>:<p className="text-sm text-slate-600">This candidate has not completed a professional profile yet. You can still review the application and attached CV.</p>}
+        </div>}
+      </div>
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-4"><div><p className="text-xs font-bold uppercase tracking-wide text-slate-500">CV attachment</p><p className="mt-1 text-sm font-semibold text-slate-700">{a.resume_file_name||"No CV attached"}</p></div>{a.resume_storage_path&&<button type="button" onClick={()=>openCv(a.id)} disabled={cvBusy===a.id} className="rounded-lg bg-teal-700 px-4 py-2.5 text-xs font-bold text-white hover:bg-teal-800 disabled:opacity-60">{cvBusy===a.id?"Preparing CV...":"Open candidate CV"}</button>}</div>
       <div className="mt-5 grid gap-4 md:grid-cols-2">
         <label className="text-sm font-semibold text-slate-700">Hiring decision<select value={drafts[a.id]?.status??a.status} onChange={e=>setDrafts(p=>({...p,[a.id]:{...p[a.id],status:e.target.value}}))} className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3 py-3">{statuses.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
