@@ -6,11 +6,16 @@ import { ArrowLeft, Plus, Trash2 } from "lucide-react";
 
 type Milestone = { title: string; description: string; amount: string; dueDate: string };
 
+function formatCurrency(amount: number, currency: string) {
+  try { return new Intl.NumberFormat("en", { style: "currency", currency }).format(amount); }
+  catch { return `${currency} ${amount.toFixed(2)}`; }
+}
+
 export default function NewEngagementOfferPage() {
   const [applicationId, setApplicationId] = useState("");
   const [title, setTitle] = useState("");
   const [scopeOfWork, setScopeOfWork] = useState("");
-  const [currency, setCurrency] = useState("USD");
+  const [currency, setCurrency] = useState("GHS");
   const [terms, setTerms] = useState("");
   const [startDate, setStartDate] = useState("");
   const [targetCompletionDate, setTargetCompletionDate] = useState("");
@@ -61,7 +66,7 @@ export default function NewEngagementOfferPage() {
         <label className="mt-4 block text-sm font-semibold text-slate-700">Engagement title<input required minLength={3} maxLength={180} value={title} onChange={e=>setTitle(e.target.value)} placeholder="e.g. Website redesign and delivery" className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3"/></label>
         <label className="mt-4 block text-sm font-semibold text-slate-700">Scope of work<textarea required minLength={20} maxLength={10000} rows={6} value={scopeOfWork} onChange={e=>setScopeOfWork(e.target.value)} placeholder="Describe the work, expected outputs, responsibilities and acceptance criteria..." className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3"/></label>
         <div className="mt-4 grid gap-4 md:grid-cols-3">
-          <label className="text-sm font-semibold text-slate-700">Currency<select value={currency} onChange={e=>setCurrency(e.target.value)} className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3 py-3">{["USD","GHS","GBP","EUR","CAD","NGN","KES","ZAR"].map(c=><option key={c}>{c}</option>)}</select></label>
+          <label className="text-sm font-semibold text-slate-700">Currency<select value={currency} onChange={e=>setCurrency(e.target.value)} className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3 py-3">{["GHS","NGN","KES","ZAR","USD"].map(c=><option key={c}>{c}</option>)}</select><span className="mt-1 block text-xs font-normal text-slate-500">Choose a supported Paystack currency. Availability depends on your merchant account country and enabled currencies.</span></label>
           <label className="text-sm font-semibold text-slate-700">Start date<input type="date" value={startDate} onChange={e=>setStartDate(e.target.value)} className="mt-2 w-full rounded-xl border border-slate-200 px-3 py-3"/></label>
           <label className="text-sm font-semibold text-slate-700">Target completion<input type="date" value={targetCompletionDate} onChange={e=>setTargetCompletionDate(e.target.value)} className="mt-2 w-full rounded-xl border border-slate-200 px-3 py-3"/></label>
         </div>
@@ -75,7 +80,7 @@ export default function NewEngagementOfferPage() {
           <label className="mt-3 block text-sm font-semibold text-slate-700">Description<textarea rows={2} maxLength={5000} value={item.description} onChange={e=>updateMilestone(index,"description",e.target.value)} className="mt-2 w-full rounded-lg border border-slate-200 px-3 py-2.5"/></label>
           <div className="mt-3 grid gap-3 sm:grid-cols-2"><label className="text-sm font-semibold text-slate-700">Amount ({currency})<input required type="number" min="0.01" step="0.01" value={item.amount} onChange={e=>updateMilestone(index,"amount",e.target.value)} className="mt-2 w-full rounded-lg border border-slate-200 px-3 py-2.5"/></label><label className="text-sm font-semibold text-slate-700">Due date<input type="date" value={item.dueDate} onChange={e=>updateMilestone(index,"dueDate",e.target.value)} className="mt-2 w-full rounded-lg border border-slate-200 px-3 py-2.5"/></label></div>
         </div>)}</div>
-        <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-4"><span className="text-sm font-bold text-slate-600">Total engagement value</span><span className="text-xl font-extrabold text-slate-900">{new Intl.NumberFormat("en",{style:"currency",currency}).format(total)}</span></div>
+        <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-4"><span className="text-sm font-bold text-slate-600">Total engagement value</span><span className="text-xl font-extrabold text-slate-900">{formatCurrency(total,currency)}</span></div>
       </section>
       <p className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs leading-5 text-amber-900">This offer records the agreed scope and milestone values. It does not collect, hold or guarantee payment. Payment processing and any applicable platform fees will be handled through a separate, verified payment flow.</p>
       {error&&<p role="alert" className="rounded-xl bg-rose-50 p-4 text-sm text-rose-700">{error}</p>}
