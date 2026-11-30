@@ -51,7 +51,8 @@ export default function WorkApplicationsPage() {
   const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
   const [withdrawingId, setWithdrawingId] = useState("");
-  const [engagements, setEngagements] = useState<Engagement[]>([]);\n  const [workEarnings, setWorkEarnings] = useState<WorkEarning[]>([]);
+  const [engagements, setEngagements] = useState<Engagement[]>([]);
+  const [workEarnings, setWorkEarnings] = useState<WorkEarning[]>([]);
   const [respondingId, setRespondingId] = useState("");
   const [milestoneDrafts, setMilestoneDrafts] = useState<Record<string,{note:string;url:string}>>({});
   const [milestoneBusy, setMilestoneBusy] = useState("");
