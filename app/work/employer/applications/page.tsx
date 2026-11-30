@@ -15,6 +15,12 @@ type Application = {
   job: { title: string; slug: string } | null;
 };
 
+function formatCurrency(amount: number | string, currency: string) {
+  const value = Number(amount);
+  try { return new Intl.NumberFormat("en", { style: "currency", currency: currency.trim().toUpperCase() }).format(value); }
+  catch { return `${currency || ""} ${Number.isFinite(value) ? value.toFixed(2) : "0.00"}`.trim(); }
+}
+
 const statuses = [
   ["viewed","Viewed"],["shortlisted","Shortlisted"],["interviewing","Interview"],["accepted","Accepted"],["rejected","Rejected"]
 ];
@@ -180,7 +186,7 @@ export default function EmployerApplicationsPage() {
     <section className="mt-5 space-y-4">{visible.length===0?<div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">No applications in this view yet. Applications submitted to your NBJ Work listings will appear here.</div>:visible.map(a=><article key={a.id} className="rounded-2xl border border-slate-200 bg-white p-6">
       <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-lg font-extrabold text-slate-900">{a.job?.title??"Opportunity"}</h2><p className="mt-1 text-xs text-slate-500">Applicant reference: {a.applicant_id.slice(0,8)} · Received {new Date(a.created_at).toLocaleString()}</p><span className="mt-3 inline-flex rounded-full bg-slate-100 px-3 py-1 text-xs font-bold capitalize text-slate-700">{a.status}</span></div><div className="flex flex-wrap items-center gap-3"><Link href={a.job?"/work/"+a.job.slug:"/work"} className="text-xs font-bold text-teal-700 hover:underline">View listing</Link><Link href={"/work/messages?applicationId="+a.id} className="rounded-lg border border-teal-200 bg-teal-50 px-3 py-2 text-xs font-bold text-teal-800 hover:bg-teal-100">Message applicant</Link>{a.status==="accepted"&&!engagementStatuses[a.id]&&<Link href={"/work/employer/engagements/new?applicationId="+a.id} className="rounded-lg bg-slate-900 px-3 py-2 text-xs font-bold text-white hover:bg-teal-700">Create paid-work offer</Link>}{a.status==="accepted"&&engagementStatuses[a.id]&&<span className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold capitalize text-slate-700">Offer: {engagementStatuses[a.id].status}</span>}</div></div>
       {engagementStatuses[a.id]&&<section className="mt-5 rounded-xl border border-teal-200 bg-teal-50/50 p-4">
-        <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-wide text-teal-800">Paid-work engagement</p><h3 className="mt-1 font-extrabold text-slate-900">{engagementStatuses[a.id].title}</h3><p className="mt-1 text-sm font-bold text-slate-700">{new Intl.NumberFormat("en",{style:"currency",currency:engagementStatuses[a.id].currency.trim()}).format(Number(engagementStatuses[a.id].total_amount))}</p></div><span className="rounded-full bg-white px-3 py-1 text-xs font-bold capitalize text-slate-700">{engagementStatuses[a.id].status}</span></div>
+        <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-wide text-teal-800">Paid-work engagement</p><h3 className="mt-1 font-extrabold text-slate-900">{engagementStatuses[a.id].title}</h3><p className="mt-1 text-sm font-bold text-slate-700">{formatCurrency(engagementStatuses[a.id].total_amount, engagementStatuses[a.id].currency)}</p></div><span className="rounded-full bg-white px-3 py-1 text-xs font-bold capitalize text-slate-700">{engagementStatuses[a.id].status}</span></div>
         <div className="mt-4 space-y-3">{engagementStatuses[a.id].milestones.map(m=><div key={m.id} className="rounded-lg bg-white p-3">
           <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="text-sm font-bold text-slate-800">{m.sequence}. {m.title}</p>{m.description&&<p className="mt-1 text-xs text-slate-500">{m.description}</p>}</div><span className="text-xs font-bold capitalize text-teal-800">{m.status.replaceAll("_"," ")}</span></div>
           <div className="mt-3 flex flex-wrap items-center gap-2">
