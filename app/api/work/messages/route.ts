@@ -51,11 +51,11 @@ export async function GET(request: Request) {
       const participants = await applicationParticipants(admin, access.conversation.application_id);
       const { data: messages, error } = await admin.from("work_application_messages")
         .select("id,conversation_id,sender_id,recipient_id,body,created_at,read_at")
-        .eq("conversation_id", conversationId).order("created_at", { ascending: true }).limit(500);
+         .eq("conversation_id", conversationId).order("created_at", { ascending: false }).limit(500);
       if (error) return NextResponse.json({ ok: false, error: "Could not load this conversation." }, { status: 500 });
       await admin.from("work_application_messages").update({ read_at: new Date().toISOString() })
         .eq("conversation_id", conversationId).eq("recipient_id", user.id).is("read_at", null);
-      return NextResponse.json({ ok: true, conversation: access.conversation, participants, messages: messages || [] });
+      return NextResponse.json({ ok: true, conversation: access.conversation, participants, messages: [...(messages || [])].reverse() });
     }
 
     const { data: employerProfile } = await admin.from("work_employer_profiles")
@@ -76,13 +76,15 @@ export async function GET(request: Request) {
     const ids = conversations.map(row => row.id);
     const appIds = [...new Set(conversations.map(row => row.application_id))];
     const employerIds = [...new Set(conversations.map(row => row.employer_id))];
-    const [appsResult, employersResult, messagesResult, unreadResult] = await Promise.all([
+    const applicantIds = [...new Set(conversations.map(row => row.applicant_id))];
+    const [appsResult, employersResult, applicantsResult, messagesResult, unreadResult] = await Promise.all([
       admin.from("work_job_applications").select("id,job_id,status").in("id", appIds),
       admin.from("work_employer_profiles").select("id,company_name,company_slug").in("id", employerIds),
+      admin.from("profiles").select("id,full_name").in("id", applicantIds),
       admin.from("work_application_messages").select("id,conversation_id,sender_id,recipient_id,body,created_at,read_at").in("conversation_id", ids).order("created_at", { ascending: false }),
       admin.from("work_application_messages").select("conversation_id").in("conversation_id", ids).eq("recipient_id", user.id).is("read_at", null)
     ]);
-    if (appsResult.error || employersResult.error || messagesResult.error || unreadResult.error) {
+    if (appsResult.error || employersResult.error || applicantsResult.error || messagesResult.error || unreadResult.error) {
       return NextResponse.json({ ok: false, error: "Could not load inbox details." }, { status: 500 });
     }
     const jobIds = [...new Set((appsResult.data || []).map(row => row.job_id))];
@@ -93,6 +95,7 @@ export async function GET(request: Request) {
     const appMap = new Map<string, any>((appsResult.data || []).map(row => [row.id, row] as const));
     const jobMap = new Map<string, any>((jobs || []).map(row => [row.id, row] as const));
     const employerMap = new Map<string, any>((employersResult.data || []).map(row => [row.id, row] as const));
+    const applicantMap = new Map<string, any>((applicantsResult.data || []).map(row => [row.id, row] as const));
     const latestMap = new Map<string, any>();
     for (const message of messagesResult.data || []) if (!latestMap.has(message.conversation_id)) latestMap.set(message.conversation_id, message);
     const unreadMap = new Map<string, number>();
@@ -104,6 +107,7 @@ export async function GET(request: Request) {
         application: appMap.get(row.application_id) || null,
         job: appMap.get(row.application_id) ? jobMap.get(appMap.get(row.application_id)!.job_id) || null : null,
         employer: employerMap.get(row.employer_id) || null,
+        applicant: { full_name: applicantMap.get(row.applicant_id)?.full_name?.trim() || "NBJ Work applicant" },
         latestMessage: latestMap.get(row.id) || null,
         unreadCount: unreadMap.get(row.id) || 0
       }))
