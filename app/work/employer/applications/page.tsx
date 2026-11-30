@@ -24,7 +24,8 @@ export default function EmployerApplicationsPage() {
   const [drafts,setDrafts] = useState<Record<string,{status:string;note:string;score:string;interviewAt:string}>>({});
   const [busy,setBusy] = useState("");
   const [cvBusy,setCvBusy] = useState("");
-  const [candidateProfiles,setCandidateProfiles] = useState<Record<string,CandidateSnapshot | null>>({});\n  const [engagementStatuses,setEngagementStatuses] = useState<Record<string,{id:string;status:string}>>({});
+  const [candidateProfiles,setCandidateProfiles] = useState<Record<string,CandidateSnapshot | null>>({});
+  const [engagementStatuses,setEngagementStatuses] = useState<Record<string,{id:string;status:string}>>({});
   const [profileBusy,setProfileBusy] = useState("");
   const [error,setError] = useState("");
   const [notice,setNotice] = useState("");
@@ -46,7 +47,9 @@ export default function EmployerApplicationsPage() {
     if(appError){setError("We couldn't load applications. Please check that the NBJ Work hiring update has been installed.");setLoading(false);return;}
     const jobMap=new Map(jobRows.map(j=>[j.id,{title:j.title,slug:j.slug}]));
     const mapped=(rows??[]).map((a:any)=>({...a,job:jobMap.get(a.job_id)??null})) as Application[];
-    setApplications(mapped);\n    const { data: engagementRows } = await supabase.from("work_engagements").select("id,application_id,status").in("application_id", mapped.map(a=>a.id));\n    setEngagementStatuses(Object.fromEntries((engagementRows||[]).map((item:any)=>[item.application_id,{id:item.id,status:item.status}])));
+    setApplications(mapped);
+    const { data: engagementRows } = await supabase.from("work_engagements").select("id,application_id,status").in("application_id", mapped.map(a=>a.id));
+    setEngagementStatuses(Object.fromEntries((engagementRows||[]).map((item:any)=>[item.application_id,{id:item.id,status:item.status}])));
     setDrafts(Object.fromEntries(mapped.map(a=>[a.id,{
       status:a.status==="submitted"?"viewed":a.status,
       note:a.employer_note??"",score:a.quality_score?.toString()??"",
