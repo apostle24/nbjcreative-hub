@@ -24,7 +24,7 @@ export default function EmployerApplicationsPage() {
   const [drafts,setDrafts] = useState<Record<string,{status:string;note:string;score:string;interviewAt:string}>>({});
   const [busy,setBusy] = useState("");
   const [cvBusy,setCvBusy] = useState("");
-  const [candidateProfiles,setCandidateProfiles] = useState<Record<string,CandidateSnapshot | null>>({});
+  const [candidateProfiles,setCandidateProfiles] = useState<Record<string,CandidateSnapshot | null>>({});\n  const [engagementStatuses,setEngagementStatuses] = useState<Record<string,{id:string;status:string}>>({});
   const [profileBusy,setProfileBusy] = useState("");
   const [error,setError] = useState("");
   const [notice,setNotice] = useState("");
@@ -46,7 +46,7 @@ export default function EmployerApplicationsPage() {
     if(appError){setError("We couldn't load applications. Please check that the NBJ Work hiring update has been installed.");setLoading(false);return;}
     const jobMap=new Map(jobRows.map(j=>[j.id,{title:j.title,slug:j.slug}]));
     const mapped=(rows??[]).map((a:any)=>({...a,job:jobMap.get(a.job_id)??null})) as Application[];
-    setApplications(mapped);
+    setApplications(mapped);\n    const { data: engagementRows } = await supabase.from("work_engagements").select("id,application_id,status").in("application_id", mapped.map(a=>a.id));\n    setEngagementStatuses(Object.fromEntries((engagementRows||[]).map((item:any)=>[item.application_id,{id:item.id,status:item.status}])));
     setDrafts(Object.fromEntries(mapped.map(a=>[a.id,{
       status:a.status==="submitted"?"viewed":a.status,
       note:a.employer_note??"",score:a.quality_score?.toString()??"",
@@ -113,7 +113,7 @@ export default function EmployerApplicationsPage() {
     {error&&<p role="alert" className="mt-5 rounded-xl bg-rose-50 p-4 text-sm text-rose-700">{error}</p>}
     {notice&&<p role="status" className="mt-5 rounded-xl bg-teal-50 p-4 text-sm text-teal-800">{notice}</p>}
     <section className="mt-5 space-y-4">{visible.length===0?<div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">No applications in this view yet. Applications submitted to your NBJ Work listings will appear here.</div>:visible.map(a=><article key={a.id} className="rounded-2xl border border-slate-200 bg-white p-6">
-      <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-lg font-extrabold text-slate-900">{a.job?.title??"Opportunity"}</h2><p className="mt-1 text-xs text-slate-500">Applicant reference: {a.applicant_id.slice(0,8)} · Received {new Date(a.created_at).toLocaleString()}</p><span className="mt-3 inline-flex rounded-full bg-slate-100 px-3 py-1 text-xs font-bold capitalize text-slate-700">{a.status}</span></div><div className="flex flex-wrap items-center gap-3"><Link href={a.job?"/work/"+a.job.slug:"/work"} className="text-xs font-bold text-teal-700 hover:underline">View listing</Link><Link href={"/work/messages?applicationId="+a.id} className="rounded-lg border border-teal-200 bg-teal-50 px-3 py-2 text-xs font-bold text-teal-800 hover:bg-teal-100">Message applicant</Link>{a.status==="accepted"&&<Link href={"/work/employer/engagements/new?applicationId="+a.id} className="rounded-lg bg-slate-900 px-3 py-2 text-xs font-bold text-white hover:bg-teal-700">Create paid-work offer</Link>}</div></div>
+      <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-lg font-extrabold text-slate-900">{a.job?.title??"Opportunity"}</h2><p className="mt-1 text-xs text-slate-500">Applicant reference: {a.applicant_id.slice(0,8)} · Received {new Date(a.created_at).toLocaleString()}</p><span className="mt-3 inline-flex rounded-full bg-slate-100 px-3 py-1 text-xs font-bold capitalize text-slate-700">{a.status}</span></div><div className="flex flex-wrap items-center gap-3"><Link href={a.job?"/work/"+a.job.slug:"/work"} className="text-xs font-bold text-teal-700 hover:underline">View listing</Link><Link href={"/work/messages?applicationId="+a.id} className="rounded-lg border border-teal-200 bg-teal-50 px-3 py-2 text-xs font-bold text-teal-800 hover:bg-teal-100">Message applicant</Link>{a.status==="accepted"&&!engagementStatuses[a.id]&&<Link href={"/work/employer/engagements/new?applicationId="+a.id} className="rounded-lg bg-slate-900 px-3 py-2 text-xs font-bold text-white hover:bg-teal-700">Create paid-work offer</Link>}{a.status==="accepted"&&engagementStatuses[a.id]&&<span className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold capitalize text-slate-700">Offer: {engagementStatuses[a.id].status}</span>}</div></div>
       <div className="mt-5 rounded-xl bg-slate-50 p-4"><p className="text-xs font-bold uppercase tracking-wide text-slate-500">Applicant's response</p><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-700">{a.cover_letter}</p></div>
       <div className="mt-4">
         <button type="button" onClick={()=>loadCandidateProfile(a.id)} disabled={profileBusy===a.id} className="min-h-11 rounded-lg border border-teal-200 bg-teal-50 px-4 py-2.5 text-xs font-bold text-teal-800 hover:bg-teal-100 disabled:opacity-60">{profileBusy===a.id?"Loading profile...":candidateProfiles[a.id]?"Refresh candidate profile":"View candidate professional profile"}</button>
