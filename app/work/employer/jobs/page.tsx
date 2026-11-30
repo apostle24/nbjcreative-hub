@@ -44,6 +44,7 @@ export default function EmployerJobsPage() {
   const [error,setError] = useState("");
   const [notice,setNotice] = useState("");
   const [editingJobId,setEditingJobId] = useState<string|null>(null);
+  const [editingSlug,setEditingSlug] = useState<string|null>(null);
 
   async function loadJobs(profileId: string) {
     const supabase = createClient();
@@ -85,7 +86,7 @@ export default function EmployerJobsPage() {
     }
     const supabase=createClient();
     const payload={
-      employer_id:employer.id,title:title.trim(),slug:editingJobId ? slug+"-"+editingJobId.slice(0,8) : slug+"-"+Date.now().toString(36),
+      employer_id:employer.id,title:title.trim(),slug:editingJobId ? (editingSlug||slug+"-"+editingJobId.slice(0,8)) : slug+"-"+Date.now().toString(36),
       description:description.trim(),opportunity_type:type,workplace_type:workplace,
       location:location.trim()||null,country:country.trim()||null,
       salary_min:salaryMin?Number(salaryMin):null,salary_max:salaryMax?Number(salaryMax):null,
@@ -98,7 +99,7 @@ export default function EmployerJobsPage() {
     if(saveResult.error)setError(saveResult.error.code==="23505"?"A similar listing address already exists. Please change the title.":"We couldn't save this listing. Check the details and try again.");
     else{
       setNotice(editingJobId ? "Your opportunity changes have been saved." : "Your opportunity has been saved as a draft. You can publish it when ready.");
-      setEditingJobId(null);
+      setEditingJobId(null);setEditingSlug(null);
       setTitle("");setDescription("");setLocation("");setCountry("");setSalaryMin("");setSalaryMax("");
       setDeadline("");setApplicationUrl("");setApplicationEmail("");
       await loadJobs(employer.id);
@@ -107,7 +108,7 @@ export default function EmployerJobsPage() {
   }
 
   function editJob(job:Job){
-    setEditingJobId(job.id);setTitle(job.title);setDescription(job.description||"");
+    setEditingJobId(job.id);setEditingSlug(job.slug);setTitle(job.title);setDescription(job.description||"");
     setType(job.opportunity_type);setWorkplace(job.workplace_type);
     setLocation(job.location||"");setCountry(job.country||"");
     setSalaryMin(job.salary_min==null?"":String(job.salary_min));
@@ -118,7 +119,7 @@ export default function EmployerJobsPage() {
   }
 
   function cancelEdit(){
-    setEditingJobId(null);setTitle("");setDescription("");setType("full_time");
+    setEditingJobId(null);setEditingSlug(null);setTitle("");setDescription("");setType("full_time");
     setWorkplace("remote");setLocation("");setCountry("");setSalaryMin("");
     setSalaryMax("");setCurrency("USD");setDeadline("");setApplicationUrl("");setApplicationEmail("");
     setError("");setNotice("");
