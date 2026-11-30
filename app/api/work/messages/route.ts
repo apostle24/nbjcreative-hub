@@ -69,7 +69,7 @@ export async function GET(request: Request) {
       employerQuery || Promise.resolve({ data: [], error: null })
     ]);
     if (applicantResult.error || employerResult.error) return NextResponse.json({ ok: false, error: "Could not load your inbox." }, { status: 500 });
-    const conversations = Array.from(new Map([...(applicantResult.data || []), ...(employerResult.data || [])].map(row => [row.id, row])).values())
+    const conversations = Array.from(new Map<string, any>([...(applicantResult.data || []), ...(employerResult.data || [])].map(row => [row.id, row] as const)).values())
       .sort((a, b) => new Date(b.last_message_at).getTime() - new Date(a.last_message_at).getTime()).slice(0, 100);
     if (!conversations.length) return NextResponse.json({ ok: true, conversations: [] });
 
@@ -90,9 +90,9 @@ export async function GET(request: Request) {
       ? await admin.from("work_job_posts").select("id,title,slug").in("id", jobIds)
       : { data: [], error: null };
     if (jobsError) return NextResponse.json({ ok: false, error: "Could not load opportunity details." }, { status: 500 });
-    const appMap = new Map((appsResult.data || []).map(row => [row.id, row]));
-    const jobMap = new Map((jobs || []).map(row => [row.id, row]));
-    const employerMap = new Map((employersResult.data || []).map(row => [row.id, row]));
+    const appMap = new Map<string, any>((appsResult.data || []).map(row => [row.id, row] as const));
+    const jobMap = new Map<string, any>((jobs || []).map(row => [row.id, row] as const));
+    const employerMap = new Map<string, any>((employersResult.data || []).map(row => [row.id, row] as const));
     const latestMap = new Map<string, any>();
     for (const message of messagesResult.data || []) if (!latestMap.has(message.conversation_id)) latestMap.set(message.conversation_id, message);
     const unreadMap = new Map<string, number>();
