@@ -32,7 +32,7 @@ export default function OrderHistoryPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [downloading, setDownloading] = useState<string | null>(null);
-  const [filter, setFilter] = useState<"all" | "paid" | "pending">("all");
+  const [filter, setFilter] = useState<"all" | "paid" | "pending" | "refunded">("all");
   const [query, setQuery] = useState("");
   const [expanded, setExpanded] = useState<string[]>([]);
   const [serviceNotes, setServiceNotes] = useState<Record<string, string>>({});
@@ -133,7 +133,7 @@ export default function OrderHistoryPage() {
       {!loading && orders.length > 0 && <div className="mt-7 space-y-3">
         <div className="relative"><Search size={17} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"/><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search by order reference or product" className="w-full rounded-xl border border-slate-200 bg-white py-3 pl-11 pr-4 text-sm outline-none focus:border-teal"/></div>
         <div className="flex flex-wrap gap-2">
-          {(["all", "paid", "pending"] as const).map(value => <button key={value} onClick={() => setFilter(value)} className={"rounded-full px-4 py-2 text-xs font-bold capitalize " + (filter === value ? "bg-ink text-white" : "border border-slate-200 bg-white text-slate-600 hover:border-teal")}>{value === "all" ? "All orders" : value + " payment"}</button>)}
+          {(["all", "paid", "pending", "refunded"] as const).map(value => <button key={value} onClick={() => setFilter(value)} className={"rounded-full px-4 py-2 text-xs font-bold capitalize " + (filter === value ? "bg-ink text-white" : "border border-slate-200 bg-white text-slate-600 hover:border-teal")}>{value === "all" ? "All orders" : value + " payment"}</button>)}
         </div>
       </div>}
       {loading && <p className="mt-8 rounded-2xl bg-white p-8 text-sm text-slate-500">Loading your purchases...</p>}
@@ -147,18 +147,19 @@ export default function OrderHistoryPage() {
       <div className="mt-6 space-y-5">
         {visibleOrders.map(order => {
           const isPaid = order.payment_status === "paid";
+          const isRefunded = order.payment_status === "refunded";
           const hasDownloads = order.items.some(item => item.downloads.length > 0);
           const isOpen = expanded.includes(order.id);
           return <section key={order.id} className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm">
             <div className="p-6 md:p-8">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div><p className="text-xs font-bold uppercase tracking-wider text-slate-400">Order reference</p><h2 className="mt-1 text-lg font-extrabold text-ink">{order.reference}</h2><p className="mt-1 text-xs text-slate-400">Placed {new Date(order.created_at).toLocaleString()}</p></div>
-                <div className="text-right"><p className="text-lg font-extrabold text-ink">{money(order.amount, order.currency)}</p><span className={"mt-1 inline-flex rounded-full px-3 py-1 text-xs font-bold capitalize " + (isPaid ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700")}>{order.payment_status} payment</span></div>
+                <div className="text-right"><p className="text-lg font-extrabold text-ink">{money(order.amount, order.currency)}</p><span className={"mt-1 inline-flex rounded-full px-3 py-1 text-xs font-bold capitalize " + (isPaid ? "bg-emerald-50 text-emerald-700" : isRefunded ? "bg-slate-200 text-slate-700" : "bg-amber-50 text-amber-700")}>{order.payment_status} payment</span></div>
               </div>
               <div className="mt-6 grid gap-3 sm:grid-cols-3">
                 <div className="rounded-xl bg-mist p-3"><div className="flex items-center gap-2 text-xs font-bold text-slate-700">{isPaid ? <CheckCircle2 size={15} className="text-emerald-600"/> : <Clock3 size={15} className="text-amber-600"/>} Order placed</div><p className="mt-1 text-xs text-slate-500">Your order is recorded.</p></div>
-                <div className="rounded-xl bg-mist p-3"><div className="flex items-center gap-2 text-xs font-bold text-slate-700">{isPaid ? <CheckCircle2 size={15} className="text-emerald-600"/> : <Clock3 size={15} className="text-amber-600"/>} Payment {isPaid ? "confirmed" : "pending"}</div><p className="mt-1 text-xs text-slate-500">{order.paid_at ? "Paid " + new Date(order.paid_at).toLocaleString() : "Awaiting payment confirmation."}</p></div>
-                <div className="rounded-xl bg-mist p-3"><div className="flex items-center gap-2 text-xs font-bold text-slate-700">{hasDownloads ? <CheckCircle2 size={15} className="text-emerald-600"/> : <Clock3 size={15} className="text-slate-400"/>} Digital access</div><p className="mt-1 text-xs text-slate-500">{hasDownloads ? "Your files are available below." : isPaid ? "No files are available for this order yet." : "Available after confirmed payment."}</p></div>
+                <div className="rounded-xl bg-mist p-3"><div className="flex items-center gap-2 text-xs font-bold text-slate-700">{isPaid || isRefunded ? <CheckCircle2 size={15} className="text-emerald-600"/> : <Clock3 size={15} className="text-amber-600"/>} Payment {isRefunded ? "refunded" : isPaid ? "confirmed" : "pending"}</div><p className="mt-1 text-xs text-slate-500">{order.paid_at ? "Paid " + new Date(order.paid_at).toLocaleString() : "Awaiting payment confirmation."}</p></div>
+                <div className="rounded-xl bg-mist p-3"><div className="flex items-center gap-2 text-xs font-bold text-slate-700">{hasDownloads ? <CheckCircle2 size={15} className="text-emerald-600"/> : <Clock3 size={15} className="text-slate-400"/>} Digital access</div><p className="mt-1 text-xs text-slate-500">{isRefunded ? "Digital access was revoked after the refund." : hasDownloads ? "Your files are available below." : isPaid ? "No files are available for this order yet." : "Available after confirmed payment."}</p></div>
               </div>
               {isPaid && order.items.some(item => item.downloads.length > 0) && <div className="mt-5 rounded-xl border border-teal/20 bg-teal/5 p-4">
                 <div className="mb-3 flex items-center gap-2 text-sm font-extrabold text-ink"><Download size={16} className="text-teal"/> Your digital downloads</div>
@@ -202,8 +203,8 @@ export default function OrderHistoryPage() {
               <div className="space-y-5">
                 {order.items.map(item => <div key={item.id}>
                   <div className="flex flex-wrap justify-between gap-2"><div><h4 className="font-bold text-ink">{item.product_title}</h4><p className="mt-1 text-xs text-slate-500">Quantity: {item.quantity}</p></div><p className="text-sm font-semibold text-slate-600">{money(Number(item.unit_price) * item.quantity, item.currency)}</p></div>
-                  {isPaid && item.product_type === "physical" && <div className="mt-3 rounded-xl border border-slate-200 bg-white p-4"><p className="text-xs font-bold uppercase tracking-wide text-slate-500">Delivery progress</p><p className="mt-2 text-sm font-bold capitalize text-ink">{(item.item_fulfillment_status || "unfulfilled").replaceAll("_", " ")}</p>{item.shipping_carrier && <p className="mt-1 text-xs text-slate-600">Carrier: {item.shipping_carrier}</p>}{item.tracking_number && <p className="mt-1 text-xs text-slate-600">Tracking number: {item.tracking_number}</p>}{item.tracking_url && <a href={item.tracking_url} target="_blank" rel="noreferrer" className="mt-2 inline-flex text-xs font-bold text-teal underline">Track shipment</a>}{item.shipped_at && <p className="mt-1 text-xs text-slate-500">Shipped {new Date(item.shipped_at).toLocaleString()}</p>}{item.delivered_at && <p className="mt-1 text-xs text-slate-500">Delivered {new Date(item.delivered_at).toLocaleString()}</p>}{item.seller_fulfillment_note && <p className="mt-2 text-xs text-slate-600">{item.seller_fulfillment_note}</p>}</div>}
-                  {isPaid && item.product_type === "online_service" && <div className="mt-3 rounded-xl border border-slate-200 bg-white p-4">
+                  {(isPaid || isRefunded) && item.product_type === "physical" && <div className="mt-3 rounded-xl border border-slate-200 bg-white p-4"><p className="text-xs font-bold uppercase tracking-wide text-slate-500">Delivery progress</p><p className="mt-2 text-sm font-bold capitalize text-ink">{(item.item_fulfillment_status || "unfulfilled").replaceAll("_", " ")}</p>{item.shipping_carrier && <p className="mt-1 text-xs text-slate-600">Carrier: {item.shipping_carrier}</p>}{item.tracking_number && <p className="mt-1 text-xs text-slate-600">Tracking number: {item.tracking_number}</p>}{item.tracking_url && <a href={item.tracking_url} target="_blank" rel="noreferrer" className="mt-2 inline-flex text-xs font-bold text-teal underline">Track shipment</a>}{item.shipped_at && <p className="mt-1 text-xs text-slate-500">Shipped {new Date(item.shipped_at).toLocaleString()}</p>}{item.delivered_at && <p className="mt-1 text-xs text-slate-500">Delivered {new Date(item.delivered_at).toLocaleString()}</p>}{item.seller_fulfillment_note && <p className="mt-2 text-xs text-slate-600">{item.seller_fulfillment_note}</p>}</div>}
+                  {(isPaid || isRefunded) && item.product_type === "online_service" && <div className="mt-3 rounded-xl border border-slate-200 bg-white p-4">
                     <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Online-service progress</p>
                     <p className="mt-2 text-sm font-bold capitalize text-ink">{(item.service_status || "not_started").replaceAll("_"," ")}</p>
                     {item.service_seller_note && <p className="mt-2 whitespace-pre-wrap text-sm text-slate-600">{item.service_seller_note}</p>}
@@ -212,7 +213,7 @@ export default function OrderHistoryPage() {
                       <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Files delivered by the seller</p>
                       {(item.service_deliverables || []).map(file=><div key={file.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 p-3">
                         <div className="min-w-0"><p className="truncate text-sm font-semibold text-ink">{file.file_name}</p><p className="text-xs text-slate-500">{(file.size_bytes / 1024 / 1024).toFixed(2)} MB · {new Date(file.created_at).toLocaleString()}</p></div>
-                        <button onClick={()=>downloadServiceDeliverable(file.id)} disabled={downloading===file.id} className="inline-flex items-center gap-2 rounded-full bg-teal px-4 py-2.5 text-xs font-bold text-white disabled:opacity-50"><Download size={14}/>{downloading===file.id ? "Preparing..." : "Download file"}</button>
+                        {isPaid ? <button onClick={()=>downloadServiceDeliverable(file.id)} disabled={downloading===file.id} className="inline-flex items-center gap-2 rounded-full bg-teal px-4 py-2.5 text-xs font-bold text-white disabled:opacity-50"><Download size={14}/>{downloading===file.id ? "Preparing..." : "Download file"}</button> : <span className="text-xs text-slate-500">Access unavailable after refund</span>}
                       </div>)}
                     </div>}
                     {item.service_status === "submitted" && <div className="mt-3 space-y-2">

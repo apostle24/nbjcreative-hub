@@ -47,13 +47,15 @@ export async function GET() {
     }
 
     // Only expose private service-delivery metadata for the customer's paid online-service items.
-    const paidServiceItemIds = (items || [])
-      .filter(i => paidOrderIds.has(i.order_id) && i.product_type === "online_service" && ["submitted", "completed"].includes(i.service_status))
+    const refundedOrderIds = new Set((orders || []).filter(o => o.payment_status === "refunded").map(o => o.id));
+    const visibleServiceItemIds = (items || [])
+      .filter(i => (paidOrderIds.has(i.order_id) || refundedOrderIds.has(i.order_id)) &&
+        i.product_type === "online_service" && ["submitted", "completed", "refunded"].includes(i.service_status))
       .map(i => i.id);
-    const { data: serviceFiles, error: serviceFilesError } = paidServiceItemIds.length
+    const { data: serviceFiles, error: serviceFilesError } = visibleServiceItemIds.length
       ? await admin.from("service_deliverables")
           .select("id,order_item_id,file_name,content_type,size_bytes,created_at")
-          .in("order_item_id", paidServiceItemIds)
+          .in("order_item_id", visibleServiceItemIds)
       : { data: [], error: null };
     if (serviceFilesError) throw serviceFilesError;
 

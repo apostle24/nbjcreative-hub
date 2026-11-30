@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 
 type Notification = {
   id: string;
-  notification_type: "store_status" | "product_status" | "new_order" | "announcement";
+  notification_type: "store_status" | "product_status" | "new_order" | "announcement" | "order_refunded";
   title: string;
   message: string;
   action_url: string | null;
@@ -69,7 +69,7 @@ export default function VendorNotificationsPage() {
   }
 
   const unreadCount = items.filter(item => !item.read_at).length;
-  const icon = (type: Notification["notification_type"]) => type === "store_status" ? "🏪" : type === "product_status" ? "📦" : type === "new_order" ? "🛒" : "📢";
+  const icon = (type: Notification["notification_type"]) => type === "store_status" ? "🏪" : type === "product_status" ? "📦" : type === "new_order" ? "🛒" : type === "order_refunded" ? "↩️" : "📢";
 
   if (loading) return <main className="min-h-screen grid place-items-center bg-[#F5F7F8] text-sm text-slate-500">Loading notifications...</main>;
 
@@ -81,7 +81,7 @@ export default function VendorNotificationsPage() {
       </header>
       <section className="mt-8">
         <div className="flex flex-wrap items-end justify-between gap-3">
-          <div><p className="text-xs font-bold uppercase tracking-[.2em] text-teal-700">Seller workspace</p><h1 className="mt-2 text-3xl font-extrabold text-slate-900">Notifications</h1><p className="mt-2 text-sm text-slate-600">Store decisions, product reviews and order updates in one place.</p></div>
+          <div><p className="text-xs font-bold uppercase tracking-[.2em] text-teal-700">Seller workspace</p><h1 className="mt-2 text-3xl font-extrabold text-slate-900">Notifications</h1><p className="mt-2 text-sm text-slate-600">Store decisions, product reviews, new orders and refund updates in one place.</p></div>
           <div className="flex items-center gap-3"><span className="text-sm font-semibold text-slate-600">{unreadCount} unread</span><button onClick={markAllRead} disabled={!unreadCount || !!busy} className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 disabled:opacity-50">Mark all read</button></div>
         </div>
         {error && <p role="alert" className="mt-5 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
