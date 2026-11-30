@@ -94,13 +94,22 @@ export default function EmployerApplicationsPage() {
     setCvBusy("");
   }
 
+  function exportApplications(){
+    const rows=[["Opportunity","Applicant reference","Application status","Received","Interview date","Quality score","Cover letter","Private employer notes"],...visible.map(a=>[a.job?.title??"Opportunity",a.applicant_id.slice(0,8),a.status,new Date(a.created_at).toISOString(),a.interview_at?new Date(a.interview_at).toISOString():"",a.quality_score?.toString()??"",a.cover_letter??"",a.employer_note??""] )];
+    const csv=rows.map(row=>row.map(value=>'"'+String(value).replace(/"/g,'""')+'"').join(",")).join("\\r\\n");
+    const blob=new Blob(["\\uFEFF",csv],{type:"text/csv;charset=utf-8;"});
+    const url=URL.createObjectURL(blob);const link=document.createElement("a");
+    link.href=url;link.download="nbj-work-applications-"+new Date().toISOString().slice(0,10)+".csv";
+    document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
+  }
+
   const visible=filter==="all"?applications:applications.filter(a=>a.status===filter);
   if(loading)return <main className="min-h-screen grid place-items-center bg-[#F5F7F8] text-sm text-slate-500">Loading applications...</main>;
 
   return <main className="min-h-screen bg-[#F5F7F8] px-5 py-10"><div className="mx-auto max-w-5xl">
     <Link href="/work" className="text-lg font-extrabold text-slate-900">NBJCreative <span className="text-teal-700">Hub</span></Link>
     <div className="mt-8 flex flex-wrap items-end justify-between gap-4"><div><p className="text-xs font-bold uppercase tracking-[.2em] text-teal-700">NBJ Work · Employer workspace</p><h1 className="mt-2 text-3xl font-extrabold text-slate-900">Applications & hiring</h1><p className="mt-2 text-sm text-slate-600">Review candidate responses, assess quality and manage hiring decisions.</p></div><Link href="/work/employer/jobs" className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-700">Manage opportunities</Link></div>
-    <div className="mt-7 flex flex-wrap gap-2">{["all","submitted","viewed","shortlisted","interviewing","accepted","rejected"].map(s=><button key={s} onClick={()=>setFilter(s)} className={"rounded-full px-4 py-2 text-xs font-bold capitalize "+(filter===s?"bg-slate-900 text-white":"border border-slate-200 bg-white text-slate-600")}>{s==="all"?"All":s}</button>)}</div>
+    <div className="mt-7 flex flex-wrap items-center justify-between gap-3"><div className="flex flex-wrap gap-2">{["all","submitted","viewed","shortlisted","interviewing","accepted","rejected"].map(s=><button key={s} onClick={()=>setFilter(s)} className={"rounded-full px-4 py-2 text-xs font-bold capitalize "+(filter===s?"bg-slate-900 text-white":"border border-slate-200 bg-white text-slate-600")}>{s==="all"?"All":s}</button>)}</div><button type="button" onClick={exportApplications} disabled={visible.length===0} className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50">Export visible applications (CSV)</button></div>
     {error&&<p role="alert" className="mt-5 rounded-xl bg-rose-50 p-4 text-sm text-rose-700">{error}</p>}
     {notice&&<p role="status" className="mt-5 rounded-xl bg-teal-50 p-4 text-sm text-teal-800">{notice}</p>}
     <section className="mt-5 space-y-4">{visible.length===0?<div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">No applications in this view yet. Applications submitted to your NBJ Work listings will appear here.</div>:visible.map(a=><article key={a.id} className="rounded-2xl border border-slate-200 bg-white p-6">
