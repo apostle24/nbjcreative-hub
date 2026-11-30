@@ -45,6 +45,7 @@ export default function WorkApplicationsPage() {
   const [error, setError] = useState("");
   const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
+  const [withdrawingId, setWithdrawingId] = useState("");
 
   async function loadApplications() {
     setLoading(true);
@@ -71,6 +72,25 @@ export default function WorkApplicationsPage() {
   }
 
   useEffect(() => { loadApplications(); }, []);
+
+  async function withdrawApplication(application: Application) {
+    if (!window.confirm("Withdraw your application for " + (application.job?.title || "this opportunity") + "? The employer will be notified.")) return;
+    setWithdrawingId(application.id);
+    setError("");
+    try {
+      const response = await fetch("/api/work/candidate/applications/withdraw", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ applicationId: application.id })
+      });
+      const result = await response.json();
+      if (!response.ok || !result.ok) throw new Error(result.error || "Could not withdraw this application.");
+      await loadApplications();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not withdraw this application.");
+    } finally {
+      setWithdrawingId("");
+    }
+  }
 
   const visible = useMemo(() => applications.filter(app => {
     const matchesStatus = filter === "all" || app.status === filter;
@@ -131,7 +151,7 @@ export default function WorkApplicationsPage() {
             </div>
             <span className={"rounded-full px-3 py-1.5 text-xs font-bold " + statusStyle(app.status)}>{statusLabel(app.status)}</span>
           </div>
-          <div className="mt-4"><Link href={"/work/messages?applicationId="+app.id} className="inline-flex rounded-lg border border-teal-200 bg-teal-50 px-4 py-2.5 text-xs font-bold text-teal-800 hover:bg-teal-100">Message employer</Link></div>
+          <div className="mt-4 flex flex-wrap items-center gap-3"><Link href={"/work/messages?applicationId="+app.id} className="inline-flex rounded-lg border border-teal-200 bg-teal-50 px-4 py-2.5 text-xs font-bold text-teal-800 hover:bg-teal-100">Message employer</Link>{["submitted","viewed","shortlisted","interviewing"].includes(app.status) && <button type="button" onClick={() => withdrawApplication(app)} disabled={withdrawingId === app.id} className="rounded-lg border border-rose-200 px-4 py-2.5 text-xs font-bold text-rose-700 hover:bg-rose-50 disabled:opacity-50">{withdrawingId === app.id ? "Withdrawing..." : "Withdraw application"}</button>}</div>
           {tracker(app.status)}
           {app.status === "rejected" && <p className="mt-4 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">This application was not successful. You can continue exploring other opportunities on NBJ Work.</p>}
           {app.status === "accepted" && <p className="mt-4 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">Congratulations! The employer has marked your application as accepted. Check your email or contact the organisation for next steps.</p>}
