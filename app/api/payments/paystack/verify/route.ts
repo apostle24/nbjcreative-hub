@@ -28,7 +28,7 @@ export async function POST(request: Request) {
 
     if (metadata.payment_type === "academy_course") {
       const academyReference = typeof metadata.academy_reference === "string" ? metadata.academy_reference : "";
-      if (payment.status !== "success" || !academyReference || metadata.student_id !== user.id) {
+      if (payment.status !== "success" || !academyReference || payment.reference !== academyReference || metadata.student_id !== user.id) {
         return NextResponse.json({ error: "This payment does not match your Academy checkout." }, { status: 409 });
       }
       const admin = createAdminClient();
