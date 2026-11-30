@@ -14,7 +14,8 @@ export default function PaymentCallbackPage() {
       const reference = new URLSearchParams(window.location.search).get("reference") || "";
       if (!reference) { setState("error"); setMessage("No payment reference was provided."); return; }
       try {
-        const response = await fetch("/api/payments/paystack/verify", {
+        const workPayment = reference.startsWith("NBJW-");
+        const response = await fetch(workPayment ? "/api/work/payments/paystack/verify" : "/api/payments/paystack/verify", {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ reference })
         });
@@ -22,7 +23,11 @@ export default function PaymentCallbackPage() {
         if (!response.ok) throw new Error(result.error || "Payment verification failed.");
         if (active) {
           setState("success");
-          if (result.type === "academy" && result.courseSlug) {
+          if (result.type === "work_milestone") {
+            setSuccessHref("/work/employer/applications");
+            setSuccessLabel("Return to employer workspace");
+            setMessage("Milestone payment confirmed. The freelancer can now begin this paid milestone.");
+          } else if (result.type === "academy" && result.courseSlug) {
             setSuccessHref("/academy/course/" + result.courseSlug);
             setSuccessLabel("Start learning");
             setMessage("Your course payment is confirmed. You are now enrolled and can access all course lessons.");
