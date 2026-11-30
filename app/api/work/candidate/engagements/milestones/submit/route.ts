@@ -32,6 +32,10 @@ export async function POST(request: Request) {
     if (engagementError || !engagement) return NextResponse.json({ ok: false, error: "Could not verify this engagement." }, { status: 500 });
     if (engagement.applicant_id !== auth.user.id) return NextResponse.json({ ok: false, error: "Only the assigned candidate can submit this milestone." }, { status: 403 });
     if (engagement.status !== "accepted") return NextResponse.json({ ok: false, error: "The engagement must be accepted before work can be submitted." }, { status: 409 });
+    const { data: milestonePayment, error: paymentError } = await admin.from("work_milestone_payments")
+      .select("status").eq("milestone_id", milestoneId).maybeSingle();
+    if (paymentError) return NextResponse.json({ ok: false, error: "Could not verify that this milestone has been paid." }, { status: 503 });
+    if (milestonePayment?.status !== "paid") return NextResponse.json({ ok: false, error: "The employer must pay this milestone before you can submit its work." }, { status: 409 });
     if (!["planned", "in_progress", "revision_requested"].includes(milestone.status))
       return NextResponse.json({ ok: false, error: "This milestone is not currently open for submission." }, { status: 409 });
 
