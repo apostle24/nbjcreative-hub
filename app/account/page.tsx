@@ -33,7 +33,7 @@ export default function AccountPage() {
       else setMessage("If an account exists for that email, a password reset link has been sent. Check your inbox and spam folder.");
     } else if (mode === "signup") {
       const { data, error: authError } = await supabase.auth.signUp({
-        email: email.trim(), password, options: { data: { full_name: name.trim() } }
+        email: email.trim(), password, options: { data: { full_name: name.trim() }, emailRedirectTo: `${window.location.origin}/account` }
       });
       if (authError) setError(authError.message);
       else if (data.session) { window.location.assign(destination); return; }
