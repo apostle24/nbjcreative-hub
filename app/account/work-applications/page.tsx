@@ -6,6 +6,13 @@ import { ArrowLeft, BriefcaseBusiness, CalendarDays, CheckCircle2, Clock3, Refre
 import { createClient } from "@/lib/supabase/client";
 
 type EngagementMilestone = { id:string; title:string; description:string|null; amount:number|string; sequence:number; due_date:string|null; status:string; submission_note:string|null; submission_url:string|null; revision_note:string|null; submitted_at:string|null; payment?:{status:string}|null; };
+function formatCurrency(amount: number | string, currency: string) {
+  const value = Number(amount);
+  const code = String(currency || "").trim().toUpperCase();
+  try { return new Intl.NumberFormat("en", { style: "currency", currency: code }).format(value); }
+  catch { return `${code} ${Number.isFinite(value) ? value.toFixed(2) : "0.00"}`.trim(); }
+}
+
 type Engagement = { id:string; application_id:string; title:string; scope_of_work:string; currency:string; total_amount:number|string; terms:string|null; start_date:string|null; target_completion_date:string|null; status:string; offered_at:string; milestones:EngagementMilestone[]; };
 
 type WorkEarning = { id:string; amount:number|string; currency:string; status:string; created_at:string; };
@@ -190,7 +197,7 @@ export default function WorkApplicationsPage() {
         <h2 className="mt-1 text-lg font-extrabold text-slate-900">Earned from approved milestones</h2>
         <div className="mt-3 flex flex-wrap gap-4">{earningsByCurrency.map(([currency,amount])=><div key={currency} className="rounded-xl bg-emerald-50 px-4 py-3">
           <p className="text-xs font-semibold text-emerald-800">{currency}</p>
-          <p className="mt-1 text-xl font-extrabold text-emerald-950">{new Intl.NumberFormat("en",{style:"currency",currency}).format(amount)}</p>
+          <p className="mt-1 text-xl font-extrabold text-emerald-950">{formatCurrency(amount, currency)}</p>
         </div>)}</div>
         <p className="mt-3 text-xs text-slate-500">These amounts are recorded only after the employer approves a milestone that has been paid. Payout requests are handled separately.</p>
       </section>}
@@ -226,11 +233,11 @@ export default function WorkApplicationsPage() {
           {app.status === "accepted" && <p className="mt-4 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">Congratulations! The employer has marked your application as accepted. Check your email or contact the organisation for next steps.</p>}
           {app.status === "withdrawn" && <p className="mt-4 rounded-xl bg-slate-50 p-3 text-sm text-slate-600">You withdrew this application.</p>}
           {engagements.filter(offer => offer.application_id === app.id).map(offer => <section key={offer.id} className="mt-5 rounded-xl border border-teal-200 bg-teal-50/60 p-4">
-            <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-wide text-teal-800">Paid-work engagement offer</p><h3 className="mt-1 text-base font-extrabold text-slate-900">{offer.title}</h3><p className="mt-1 text-sm font-bold text-slate-700">{new Intl.NumberFormat("en", { style: "currency", currency: offer.currency.trim() }).format(Number(offer.total_amount))}</p></div><span className="rounded-full bg-white px-3 py-1 text-xs font-bold capitalize text-slate-700">{offer.status}</span></div>
+            <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-wide text-teal-800">Paid-work engagement offer</p><h3 className="mt-1 text-base font-extrabold text-slate-900">{offer.title}</h3><p className="mt-1 text-sm font-bold text-slate-700">{formatCurrency(offer.total_amount, offer.currency)}</p></div><span className="rounded-full bg-white px-3 py-1 text-xs font-bold capitalize text-slate-700">{offer.status}</span></div>
             <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-slate-700">{offer.scope_of_work}</p>
             {offer.terms && <p className="mt-3 whitespace-pre-wrap text-xs leading-5 text-slate-600"><strong>Additional terms:</strong> {offer.terms}</p>}
             <div className="mt-4 space-y-3">{offer.milestones.map(m => <div key={m.id} className="rounded-lg bg-white p-3">
-              <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="text-sm font-bold text-slate-800">{m.sequence}. {m.title}</p>{m.description && <p className="mt-1 text-xs text-slate-500">{m.description}</p>}{m.due_date && <p className="mt-1 text-xs text-slate-500">Due {new Date(m.due_date+"T00:00:00").toLocaleDateString()}</p>}</div><div className="text-right"><p className="text-sm font-bold text-slate-800">{new Intl.NumberFormat("en", { style: "currency", currency: offer.currency.trim() }).format(Number(m.amount))}</p><span className="text-xs font-semibold capitalize text-teal-800">{m.status.replaceAll("_"," ")}</span></div></div>
+              <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="text-sm font-bold text-slate-800">{m.sequence}. {m.title}</p>{m.description && <p className="mt-1 text-xs text-slate-500">{m.description}</p>}{m.due_date && <p className="mt-1 text-xs text-slate-500">Due {new Date(m.due_date+"T00:00:00").toLocaleDateString()}</p>}</div><div className="text-right"><p className="text-sm font-bold text-slate-800">{formatCurrency(m.amount, offer.currency)}</p><span className="text-xs font-semibold capitalize text-teal-800">{m.status.replaceAll("_"," ")}</span></div></div>
               {m.submission_note && <p className="mt-3 whitespace-pre-wrap rounded-lg bg-slate-50 p-3 text-sm text-slate-700">{m.submission_note}</p>}
               {m.submission_url && <a href={m.submission_url} target="_blank" rel="noreferrer" className="mt-2 inline-block text-xs font-bold text-teal-700 underline">Open submitted deliverable ↗</a>}
               {m.revision_note && <p className="mt-2 rounded-lg bg-amber-50 p-3 text-xs leading-5 text-amber-900"><strong>Employer requested changes:</strong> {m.revision_note}</p>}
