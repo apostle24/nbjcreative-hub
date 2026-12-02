@@ -228,6 +228,7 @@ export default function BusinessWorkspacePage() {
             {workspace && workspaceRole !== "member" && <Link href="/business/enquiries" className="inline-flex rounded-full bg-teal-500 px-4 py-2 text-sm font-bold text-slate-950 hover:bg-teal-400">View customer enquiries →</Link>}
             {workspace && <Link href="/business/finance" className="inline-flex rounded-full border border-white/20 px-4 py-2 text-sm font-bold text-white hover:bg-white/10">Open finance centre →</Link>}
             {workspace && <Link href="/business/team" className="inline-flex rounded-full border border-white/20 px-4 py-2 text-sm font-bold text-white hover:bg-white/10">{workspaceRole === "owner" || workspaceRole === "admin" ? "Manage team →" : "View team →"}</Link>}
+            {workspace && workspaceRole !== "member" && <Link href="/business/connections" className="inline-flex rounded-full border border-white/20 px-4 py-2 text-sm font-bold text-white hover:bg-white/10">Business connections →</Link>
             {workspace && isWorkspaceOwner && <Link href="/vendor/products" className="inline-flex rounded-full border border-white/20 px-4 py-2 text-sm font-bold text-white hover:bg-white/10">Manage products & services →</Link>}
             {workspace && isWorkspaceOwner && <Link href="/vendor/orders" className="inline-flex rounded-full border border-white/20 px-4 py-2 text-sm font-bold text-white hover:bg-white/10">Manage sales & orders →</Link>}
           </div>
