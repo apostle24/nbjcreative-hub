@@ -223,6 +223,8 @@ export default function BusinessWorkspacePage() {
           <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-300">Build your business presence, reach customers and connect with opportunities through NBJCreative Hub.</p>
           <div className="mt-5 flex flex-wrap gap-3">
             <Link href="/businesses" className="inline-flex rounded-full border border-white/20 px-4 py-2 text-sm font-bold text-white hover:bg-white/10">Discover businesses →</Link>
+            <Link href="/business-opportunities" className="inline-flex rounded-full border border-white/20 px-4 py-2 text-sm font-bold text-white hover:bg-white/10">Explore opportunities →</Link>
+            {workspace && workspaceRole !== "member" && <Link href="/business/opportunities" className="inline-flex rounded-full border border-white/20 px-4 py-2 text-sm font-bold text-white hover:bg-white/10">Manage opportunities →</Link>}
             {workspace && workspaceRole !== "member" && <Link href="/business/enquiries" className="inline-flex rounded-full bg-teal-500 px-4 py-2 text-sm font-bold text-slate-950 hover:bg-teal-400">View customer enquiries →</Link>}
             {workspace && <Link href="/business/finance" className="inline-flex rounded-full border border-white/20 px-4 py-2 text-sm font-bold text-white hover:bg-white/10">Open finance centre →</Link>}
             {workspace && <Link href="/business/team" className="inline-flex rounded-full border border-white/20 px-4 py-2 text-sm font-bold text-white hover:bg-white/10">{workspaceRole === "owner" || workspaceRole === "admin" ? "Manage team →" : "View team →"}</Link>}
