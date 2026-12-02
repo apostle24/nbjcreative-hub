@@ -66,7 +66,16 @@ drop policy if exists "Public can read published business opportunities" on publ
 create policy "Public can read published business opportunities"
 on public.business_opportunities for select
 to anon, authenticated
-using (status = 'published' and (expires_at is null or expires_at > now()));
+using (
+  status = 'published'
+  and (expires_at is null or expires_at > now())
+  and exists (
+    select 1 from public.business_workspaces b
+    where b.id = workspace_id
+      and b.status = 'active'
+      and b.is_public = true
+  )
+);
 
 drop policy if exists "Business managers read own opportunities" on public.business_opportunities;
 create policy "Business managers read own opportunities"
