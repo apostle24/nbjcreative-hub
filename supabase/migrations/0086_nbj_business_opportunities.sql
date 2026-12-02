@@ -68,12 +68,12 @@ language sql
 stable
 security definer
 set search_path = ''
-as $
+as $$
   select exists (
     select 1 from public.business_workspaces b
     where b.id = p_workspace_id and b.status = 'active' and b.is_public = true
   );
-$;
+$$;
 revoke all on function public.is_public_active_business_workspace(uuid) from public;
 grant execute on function public.is_public_active_business_workspace(uuid) to anon, authenticated;
 
