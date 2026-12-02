@@ -62,19 +62,29 @@ for each row execute function public.set_updated_at();
 alter table public.business_opportunities enable row level security;
 alter table public.business_opportunity_responses enable row level security;
 
+create or replace function public.is_public_active_business_workspace(p_workspace_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $
+  select exists (
+    select 1 from public.business_workspaces b
+    where b.id = p_workspace_id and b.status = 'active' and b.is_public = true
+  );
+$;
+revoke all on function public.is_public_active_business_workspace(uuid) from public;
+grant execute on function public.is_public_active_business_workspace(uuid) to anon, authenticated;
+
 drop policy if exists "Public can read published business opportunities" on public.business_opportunities;
 create policy "Public can read published business opportunities"
 on public.business_opportunities for select
-to anon, authenticated
+to authenticated
 using (
   status = 'published'
   and (expires_at is null or expires_at > now())
-  and exists (
-    select 1 from public.business_workspaces b
-    where b.id = workspace_id
-      and b.status = 'active'
-      and b.is_public = true
-  )
+  and public.is_public_active_business_workspace(workspace_id)
 );
 
 drop policy if exists "Business managers read own opportunities" on public.business_opportunities;
@@ -164,7 +174,7 @@ with check (
 );
 
 revoke all on public.business_opportunities, public.business_opportunity_responses from anon, authenticated;
-grant select on public.business_opportunities to anon, authenticated;
+grant select on public.business_opportunities to authenticated;
 grant insert, update, delete on public.business_opportunities to authenticated;
 grant select, insert on public.business_opportunity_responses to authenticated;
 grant update (status) on public.business_opportunity_responses to authenticated;
