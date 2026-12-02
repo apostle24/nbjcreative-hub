@@ -157,7 +157,8 @@ with check (
 revoke all on public.business_opportunities, public.business_opportunity_responses from anon, authenticated;
 grant select on public.business_opportunities to anon, authenticated;
 grant insert, update, delete on public.business_opportunities to authenticated;
-grant select, insert, update on public.business_opportunity_responses to authenticated;
+grant select, insert on public.business_opportunity_responses to authenticated;
+grant update (status) on public.business_opportunity_responses to authenticated;
 
 comment on table public.business_opportunities is
   'Public and private business-to-business opportunities managed within existing NBJ Business workspaces.';
