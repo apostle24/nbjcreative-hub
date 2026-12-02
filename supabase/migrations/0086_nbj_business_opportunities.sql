@@ -163,3 +163,49 @@ comment on table public.business_opportunities is
   'Public and private business-to-business opportunities managed within existing NBJ Business workspaces.';
 comment on table public.business_opportunity_responses is
   'Expressions of interest from authenticated NBJ users; visible only to the respondent and the opportunity owner workspace.';
+
+
+create or replace function public.get_public_business_opportunities()
+returns table (
+  id uuid,
+  workspace_id uuid,
+  title text,
+  opportunity_type text,
+  industry text,
+  summary text,
+  description text,
+  country text,
+  city text,
+  is_remote boolean,
+  budget_min numeric,
+  budget_max numeric,
+  currency char(3),
+  created_at timestamptz,
+  expires_at timestamptz,
+  business_name text,
+  business_slug text
+)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select
+    o.id, o.workspace_id, o.title, o.opportunity_type, o.industry,
+    o.summary, o.description, o.country, o.city, o.is_remote,
+    o.budget_min, o.budget_max, o.currency, o.created_at, o.expires_at,
+    b.business_name, b.business_slug
+  from public.business_opportunities o
+  join public.business_workspaces b on b.id = o.workspace_id
+  where o.status = 'published'
+    and (o.expires_at is null or o.expires_at > now())
+    and b.status = 'active'
+    and b.is_public = true
+  order by o.created_at desc;
+$$;
+
+revoke all on function public.get_public_business_opportunities() from public;
+grant execute on function public.get_public_business_opportunities() to anon, authenticated;
+
+comment on function public.get_public_business_opportunities() is
+  'Returns public opportunity details only for published, unexpired listings belonging to active public NBJ Business workspaces.';
