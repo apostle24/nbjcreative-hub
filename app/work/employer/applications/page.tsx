@@ -39,41 +39,67 @@ export default function EmployerApplicationsPage() {
   const [profileBusy,setProfileBusy] = useState("");
   const [error,setError] = useState("");
   const [notice,setNotice] = useState("");
+  const [employerName,setEmployerName] = useState("");
+  const [accountEmail,setAccountEmail] = useState("");
 
   async function load() {
-    const supabase=createClient();
-    const {data:{user}}=await supabase.auth.getUser();
-    if(!user){window.location.assign("/account?next=/work/employer/applications");return;}
-    const {data:employer,error:employerError}=await supabase.from("work_employer_profiles").select("id").eq("owner_id",user.id).maybeSingle();
-    if(employerError){setError("We couldn't load your employer account.");setLoading(false);return;}
-    if(!employer){setError("Create your employer profile before reviewing applications.");setLoading(false);return;}
-    const {data:jobs,error:jobsError}=await supabase.from("work_job_posts").select("id,title,slug").eq("employer_id",employer.id);
-    if(jobsError){setError("We couldn't load your opportunities.");setLoading(false);return;}
-    const jobRows=jobs??[];
-    if(jobRows.length===0){setApplications([]);setLoading(false);return;}
-    const {data:rows,error:appError}=await supabase.from("work_job_applications")
-      .select("id,job_id,applicant_id,cover_letter,status,employer_note,quality_score,interview_at,created_at,resume_storage_path,resume_file_name")
-      .in("job_id",jobRows.map(j=>j.id)).order("created_at",{ascending:false});
-    if(appError){setError("We couldn't load applications. Please check that the NBJ Work hiring update has been installed.");setLoading(false);return;}
-    const jobMap=new Map(jobRows.map(j=>[j.id,{title:j.title,slug:j.slug}]));
-    const mapped=(rows??[]).map((a:any)=>({...a,job:jobMap.get(a.job_id)??null})) as Application[];
-    setApplications(mapped);
-    const { data: engagementRows } = await supabase.from("work_engagements").select("id,application_id,title,currency,total_amount,status,work_engagement_milestones(id,title,description,amount,sequence,due_date,status,submission_note,submission_url,revision_note,work_milestone_payments(status,reference))").in("application_id", mapped.map(a=>a.id)).order("sequence", { foreignTable: "work_engagement_milestones", ascending: true });
-    const normalizedEngagements = (engagementRows || []).map((item: any) => ({
-      ...item,
-      milestones: (item.work_engagement_milestones || []).map((milestone: any) => ({
-        ...milestone,
-        payment: Array.isArray(milestone.work_milestone_payments)
-          ? milestone.work_milestone_payments[0] ?? null
-          : milestone.work_milestone_payments ?? null
-      }))
-    }));
-    setEngagementStatuses(Object.fromEntries(normalizedEngagements.map((item: any) => [item.application_id, item as EngagementSummary])));
-    setDrafts(Object.fromEntries(mapped.map(a=>[a.id,{
-      status:a.status==="submitted"?"viewed":a.status,
-      note:a.employer_note??"",score:a.quality_score?.toString()??"",
-      interviewAt:a.interview_at?new Date(a.interview_at).toISOString().slice(0,16):""
-    }])));
+    setLoading(true);
+    setError("");
+    try {
+      const response = await fetch("/api/work/employer/applications", { cache: "no-store" });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !result.ok) {
+        throw new Error(result.error || "We couldn't load employer applications.");
+      }
+
+      setAccountEmail(result.accountEmail || "");
+      setEmployerName(result.employer?.company_name || "");
+      if (!result.employer) {
+        setApplications([]);
+        setEngagementStatuses({});
+        setDrafts({});
+        setError(result.accountEmail
+          ? `The signed-in account (${result.accountEmail}) does not own an NBJ Work employer profile. Sign in with the account that owns the employer workspace.`
+          : "This signed-in account does not own an NBJ Work employer profile.");
+        setLoading(false);
+        return;
+      }
+
+      const mapped = (result.applications || []) as Application[];
+      setApplications(mapped);
+
+      const supabase = createClient();
+      if (mapped.length > 0) {
+        const { data: engagementRows, error: engagementError } = await supabase
+          .from("work_engagements")
+          .select("id,application_id,title,currency,total_amount,status,work_engagement_milestones(id,title,description,amount,sequence,due_date,status,submission_note,submission_url,revision_note,work_milestone_payments(status,reference))")
+          .in("application_id", mapped.map(a => a.id))
+          .order("sequence", { foreignTable: "work_engagement_milestones", ascending: true });
+        if (engagementError) console.error("Could not load paid-work engagement summaries:", engagementError);
+        const normalizedEngagements = (engagementRows || []).map((item: any) => ({
+          ...item,
+          milestones: (item.work_engagement_milestones || []).map((milestone: any) => ({
+            ...milestone,
+            payment: Array.isArray(milestone.work_milestone_payments)
+              ? milestone.work_milestone_payments[0] ?? null
+              : milestone.work_milestone_payments ?? null
+          }))
+        }));
+        setEngagementStatuses(Object.fromEntries(normalizedEngagements.map((item: any) => [item.application_id, item as EngagementSummary])));
+      } else {
+        setEngagementStatuses({});
+      }
+
+      setDrafts(Object.fromEntries(mapped.map(a => [a.id, {
+        status: a.status === "submitted" ? "viewed" : a.status,
+        note: a.employer_note ?? "",
+        score: a.quality_score?.toString() ?? "",
+        interviewAt: a.interview_at ? new Date(a.interview_at).toISOString().slice(0, 16) : ""
+      }])));
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : "We couldn't load employer applications.");
+      setApplications([]);
+    }
     setLoading(false);
   }
 
@@ -179,7 +205,8 @@ export default function EmployerApplicationsPage() {
 
   return <main className="min-h-screen bg-[#F5F7F8] px-5 py-10"><div className="mx-auto max-w-5xl">
     <Link href="/work" className="text-lg font-extrabold text-slate-900">NBJCreative <span className="text-teal-700">Hub</span></Link>
-    <div className="mt-8 flex flex-wrap items-end justify-between gap-4"><div><p className="text-xs font-bold uppercase tracking-[.2em] text-teal-700">NBJ Work · Employer workspace</p><h1 className="mt-2 text-3xl font-extrabold text-slate-900">Applications & hiring</h1><p className="mt-2 text-sm text-slate-600">Review candidate responses, assess quality and manage hiring decisions.</p></div><Link href="/work/employer/jobs" className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-700">Manage opportunities</Link></div>
+    <div className="mt-8 flex flex-wrap items-end justify-between gap-4"><div><p className="text-xs font-bold uppercase tracking-[.2em] text-teal-700">NBJ Work · Employer workspace</p><h1 className="mt-2 text-3xl font-extrabold text-slate-900">Applications & hiring</h1><p className="mt-2 text-sm text-slate-600">Review candidate responses, assess quality and manage hiring decisions.</p>
+      {employerName&&<p className="mt-2 text-xs font-semibold text-slate-600">Managing applications for <span className="text-slate-900">{employerName}</span>{accountEmail&&<span className="ml-2 font-normal text-slate-500">· Signed in as {accountEmail}</span>}</p>}</div><Link href="/work/employer/jobs" className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-700">Manage opportunities</Link></div>
     <div className="mt-7 flex flex-wrap items-center justify-between gap-3"><div className="flex flex-wrap gap-2">{["all","submitted","viewed","shortlisted","interviewing","accepted","rejected"].map(s=><button key={s} onClick={()=>setFilter(s)} className={"rounded-full px-4 py-2 text-xs font-bold capitalize "+(filter===s?"bg-slate-900 text-white":"border border-slate-200 bg-white text-slate-600")}>{s==="all"?"All":s}</button>)}</div><button type="button" onClick={exportApplications} disabled={visible.length===0} className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50">Export visible applications (CSV)</button></div>
     {error&&<p role="alert" className="mt-5 rounded-xl bg-rose-50 p-4 text-sm text-rose-700">{error}</p>}
     {notice&&<p role="status" className="mt-5 rounded-xl bg-teal-50 p-4 text-sm text-teal-800">{notice}</p>}
