@@ -192,6 +192,7 @@ export default function WorkApplicationsPage() {
         <button onClick={loadApplications} disabled={loading} className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-600 hover:border-teal-600 disabled:opacity-50"><RefreshCw size={15}/> Refresh</button>
       </div>
 
+      <div className="mt-5"><Link href="/account/work-payouts" className="inline-flex rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-teal-700 hover:border-teal-600">Work earnings & payout settings →</Link></div>
       {earningsByCurrency.length > 0 && <section className="mt-7 rounded-2xl border border-emerald-200 bg-white p-5">
         <p className="text-xs font-bold uppercase tracking-wide text-emerald-800">NBJ Work · Freelancer earnings</p>
         <h2 className="mt-1 text-lg font-extrabold text-slate-900">Earned from approved milestones</h2>
@@ -199,7 +200,7 @@ export default function WorkApplicationsPage() {
           <p className="text-xs font-semibold text-emerald-800">{currency}</p>
           <p className="mt-1 text-xl font-extrabold text-emerald-950">{formatCurrency(amount, currency)}</p>
         </div>)}</div>
-        <p className="mt-3 text-xs text-slate-500">These amounts are recorded only after the employer approves a milestone that has been paid. Payout requests are handled separately.</p>
+        <p className="mt-3 text-xs text-slate-500">These amounts are recorded only after the employer approves a milestone that has been paid. Use Work earnings & payout settings to save a payout destination and request a transfer.</p>
       </section>}
       {error && <p role="alert" className="mt-6 rounded-xl bg-rose-50 p-4 text-sm text-rose-700">{error}</p>}
 
