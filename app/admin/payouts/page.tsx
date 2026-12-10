@@ -60,7 +60,10 @@ export default function AdminPayoutsPage() {
     const response=await fetch("/api/admin/payouts",{method:"PATCH",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:item.id,status,adminNote:notes[item.id]||"",confirmsExternalPayment})});
     const result=await response.json();
     if(!response.ok||!result.ok)setError(result.error||"The decision could not be saved.");
-    else{await load();setNotice("Payout request marked "+status+".");}
+    else{
+      try { await load(); setNotice("Payout request marked "+status+"."); }
+      catch { setError("The payout decision was saved, but the refreshed reviewer details could not be loaded. Refresh this page to confirm."); }
+    }
     setBusy("");
   }
 
