@@ -5,7 +5,7 @@ import { isFlutterwaveCurrencyEnabled } from "@/lib/flutterwave-currency";
 
 export const dynamic = "force-dynamic";
 
-function siteOrigin(request: Request) {
+function siteOrigin() {
   const configured = process.env.NEXT_PUBLIC_SITE_URL?.trim();
   return configured || "https://nbjcreative-hub.onrender.com";
 }
@@ -89,7 +89,7 @@ export async function POST(request: Request) {
         tx_ref: txRef,
         amount,
         currency,
-        redirect_url: siteOrigin(request) + "/payment/callback",
+        redirect_url: siteOrigin() + "/payment/callback",
         customer: { email: order.customer_email },
         customizations: {
           title: "NBJCreative Hub",
