@@ -732,3 +732,67 @@ The one active enrolment belongs to the free GHS 0.00 course; the USD 66.75 cour
 **Conclusion:** The existing Admin Centre and financial audit foundations are present, the configured owner identity matches the live admin role, and the latest application deployment and CI run are successful. The most concrete production-readiness gaps are the unset Render health-check path, absent webhook signing-secret and transactional-email keys, limited observability evidence, missing lockfile, and unexecuted live financial acceptance journeys. No rebuild or production mutation is justified by this read-only audit alone.
 
 **Next audit focus:** complete the remaining shared launch-hardening checks and consolidate the outstanding role-based acceptance checklist. Preserve the existing Marketplace Paystack checkout, Vendor Centre, Work, Academy learning and Business workflows.
+
+
+## End-to-end integration review — Academy student journey — 2026-12-10
+
+**Review purpose:** Follow the student course journey across catalogue, course details, free enrolment, paid checkout, lessons, lesson progress, assessments, completion notifications, certificate issue and instructor reporting. Preserve existing Academy learning and certificate presentation.
+
+**Live evidence from Supabase:**
+- Two published courses are currently present.
+- `Build Websites and Apps with AI — Beginner to Practical Developer`: GHS 0.00, 1 lesson, 1 enrolment, 1 lesson-progress row, 0 published assessments.
+- `Web dev`: USD 66.75, 0 lessons, 0 enrolments, 0 published assessments.
+- Academy payment transactions: 0; instructor earnings: 0; instructor payout requests: 0.
+- The live counts above are current at this audit time and supersede earlier assumed lesson counts. No course, enrolment, lesson, payment or certificate data was modified.
+
+### Confirmed integration gap — published empty course can reach students
+
+- The public Academy catalogue previously selected every course with `status = 'published'` without verifying that it had lessons.
+- The course detail page showed a "preparing lessons" message when no lessons were available, but still displayed free-enrolment or paid-purchase actions.
+- The paid checkout initializer validated published status, amount and Paystack currency, but did not check for lesson content before creating a payment transaction.
+- The free-enrolment RLS policy checked that the course was published and free, but did not require at least one lesson.
+- The instructor curriculum page already prevented initial publication from its UI when there were no lessons. However, it allowed the final lesson or its containing section to be deleted later. The database RLS policy allowed the instructor to manage their own lessons and sections and had no corresponding final-lesson guard.
+- This explains how a published course can exist with zero lessons even though the initial publish button has a content check. It is a real readiness gap: a student could see or enrol in a course that has no learning content.
+
+### Academy lifecycle dependency — do not patch in isolation
+
+- The lesson-completion database trigger currently creates student/instructor notifications when all lesson-progress rows exist; it does not change the enrolment status to `completed`.
+- The live enrolment status constraint allows `active`, `completed` and `cancelled`, but source and live function review did not find a normal student journey that changes an enrolment to `completed`.
+- Lesson-progress RLS and quiz-attempt creation currently require an `active` enrolment. The certificate-issue function also requires an `active` enrolment.
+- Therefore, automatically changing the enrolment to `completed` immediately after lessons finish could block later assessment attempts, lesson-progress changes, or certificate issuance. This PR deliberately does not change enrolment-status semantics. A coordinated lifecycle design and regression tests are required before changing this state model.
+- Certificate issuance separately checks that all lessons are complete and all published quizzes have a passed attempt. The current live courses have no published assessments, so the present free course's certificate eligibility is lesson-based.
+
+### Focused correction prepared — pull request #55
+
+- Branch: `fix/academy-empty-course-protection`.
+- PR: https://github.com/apostle24/nbjcreative-hub/pull/55
+- Changes proposed:
+  1. Add a secure database readiness function for a course's lesson content and a batched readiness query for published catalogue courses.
+  2. Hide published courses with zero lessons from the public catalogue.
+  3. Disable free enrolment and paid purchase on a direct course page when the course has no lessons.
+  4. Recheck lesson availability on the server before creating any paid Academy payment transaction.
+  5. Protect publication and last-lesson deletion with database triggers; protect direct free enrolment with an RLS readiness condition.
+  6. Add a unit test for the readiness helper.
+- The current PR head has passed the automated unit-test step and TypeScript check. Its production build is still being checked; do not label the PR fully green until the current head's CI run completes.
+- The SQL migration `0096_academy_course_readiness_guards.sql` is part of the PR and has **not** been applied to the live Supabase project. The PR remains a draft and has not been merged or deployed. Application code calls the new database functions, so the migration must be reviewed and applied before the app code is merged/deployed.
+- The existing Marketplace Paystack checkout and existing Academy learning/certificate UI are not changed by this proposal.
+
+### End-to-end verification status and acceptance gates
+
+The repository CI currently covers unit tests, TypeScript and production build; it does not run authenticated browser journeys across multiple roles. Passing CI is necessary but is not proof that a customer, student, vendor, employer or instructor can complete every real workflow.
+
+| Journey | Current evidence | Required end-to-end acceptance |
+|---|---|---|
+| Academy student | Source and live schema reviewed; one free enrolment and one progress row; no paid Academy transaction | Separate student account: catalogue → course → free/paid enrolment → lesson access → progress → assessment (if published) → certificate → public certificate verification |
+| Academy instructor/finance | Checkout, earning, reconciliation and payout source verified; zero live earnings/payout requests | Instructor account: create course → add content → publish → student enrolment → one earning → admin reconciliation → payout request → admin review and manual external settlement |
+| Marketplace customer | Owner previously confirmed Paystack checkout, payment and receipt worked; preserve this verified flow | Regression check product listing → cart → Paystack payment → order confirmation → digital/physical/service entitlement and delivery |
+| Vendor | Seller ownership, order filtering, fulfillment and payout controls source-reviewed; no payout destination/request in live data | Separate vendor account: publish product → receive paid order → fulfill physical or online service → customer receives/accepts delivery → earnings → payout request and admin review |
+| NBJ Work | Source and access controls reviewed; live 1 published job, 3 applications, 1 offered engagement, 1 planned milestone, 0 milestone payments/earnings/payouts | Employer and candidate accounts: job → application → review → offer → accept → Paystack milestone funding → submission → approval/revision → earning → payout |
+| NBJ Business | Source and access controls reviewed; 2 public workspaces, 0 live opportunities/responses/connections in the snapshot | Two separate business workspaces: publish opportunity → public discovery → response → owner review/notification → connection request → accept/decline |
+| Notifications/support | In-app aggregation and ticket/reply routes source-reviewed; support alerts remain limited | Trigger each event from its source journey and confirm the intended recipient sees the correct notification or support reply without cross-account leakage |
+
+**Safety boundary:** Do not run real payment charges, create test customer/vendor/employer/instructor data in production, transfer money, change payment providers, alter live course content or apply database migrations without a safe test account/environment and explicit operational approval.
+
+**Current classification:** The empty-course enrolment gap is confirmed and a focused, isolated correction is under CI review. The Academy completion-status lifecycle needs coordinated design. Marketplace Paystack remains owner-confirmed working and is not being rebuilt. Work, Vendor payouts, Academy paid finance and Business cross-account journeys are implemented in source but remain unproven end-to-end by current live records.
+
+**Next action:** Complete CI on PR #55, review the migration separately, then perform controlled role-based acceptance testing in a safe test environment. Continue module-by-module integration review without reopening or rebuilding already working features.
