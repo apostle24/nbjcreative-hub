@@ -276,7 +276,7 @@ This section is the current audit baseline and supersedes older status notes whe
 ### Audit evidence and current deployment
 
 - Reviewed the current GitHub source tree, 37 API route handlers, key module pages, payment and fulfilment functions, live Supabase schema/data, Supabase security/performance advisors, Render service configuration, environment-variable names, deployment history and CI.
-- Current main application commit: `a0adb3dd8b636c392988de51bb431da9fa6afdf8` (Render deployment `dep-dcdb9btg1s2s73ddcplg` is **LIVE**).
+- Current main application commit: `694b53b5934f41e75612cb3a00cd65737ceabb3d` (Render deployment `dep-dcdbg3ec6qcc73d83a20` is **LIVE**).
 - The Paystack webhook signature fallback correction and the country-aware Paystack currency guards are merged and **LIVE on Render**.
 - Dependency remediation is also merged and **LIVE on Render**: Vitest 5.1.2 and PostCSS 8.5.34 (including Next.js's nested PostCSS override). The latest full and production-only npm audits both report **zero vulnerabilities**.
 - CI passed automated tests, TypeScript checking and the production build. The CI workflow now reports full and production-only dependency audits.
@@ -294,7 +294,7 @@ This section is the current audit baseline and supersedes older status notes whe
 - There is 1 paid order and 13 pending orders. The paid digital item has a valid, non-revoked download entitlement; its private storage object exists and a download has been recorded.
 - The online-service item in the paid test order is still `not_started` with no deliverable. This is awaiting seller fulfilment, not a checkout defect.
 - The customer refund workflow exists, but it only accepts successfully paid Paystack orders and currently supports full-order refunds. A pending order is not eligible for a refund request.
-- Vendor payout logic and administrator review exist, but there are currently no saved vendor payout methods and no vendor payout requests. Paid seller-attributed sales currently total GHS 22. The manual external-transfer process has not yet been exercised end to end.
+- Vendor payout logic and administrator review exist. The Vendor Centre now blocks payout requests until a destination is saved and its currency matches the selected earnings balance. Admin decisions record the reviewer and the administrator who confirms the external transfer. Live data still shows 0 saved vendor payout methods and 0 vendor payout requests; paid seller-attributed sales total GHS 22. The manual external-transfer process has not yet been exercised end to end.
 - Currency gap and new gateway status: a provider-aware Marketplace payment layer and Flutterwave hosted checkout, transaction verification, signed webhook, payment-attempt table and idempotent fulfilment are now merged and **LIVE on Render**. The additive Supabase migration `marketplace_provider_agnostic_payments` is applied. Paystack remains the default for supported currencies, including the owner-tested GHS flow. Render currently has no `FLW_SECRET_KEY`, `FLW_SECRET_HASH` or `FLW_ENABLED_CURRENCIES`, so Flutterwave is deliberately disabled. Do not enable a foreign currency merely because Flutterwave can collect it: the verified merchant account must also have an approved settlement and vendor-payout path for that currency. The existing USD product remains listed and unchanged; it cannot be purchased until that path is configured. The new gateway currently covers Marketplace only; Academy and Work remain Paystack-only.
 
 #### NBJ Academy
@@ -307,8 +307,11 @@ This section is the current audit baseline and supersedes older status notes whe
 #### NBJ Work
 
 - The employer application visibility issue is resolved and was confirmed by the owner. Do not reopen it.
-- Live data shows 1 published job, 3 applications (2 submitted and 1 accepted), 1 offered engagement and 1 planned milestone.
-- Offer creation, candidate response, milestone submission/review and payment routes/functions exist. The complete candidate-to-employer-to-paid-milestone-to-completion journey still needs controlled end-to-end acceptance with separate employer and candidate accounts.
+- Employer application decisions now use conditional status updates; accepted and rejected decisions are terminal so an active engagement cannot be contradicted by a later application-status change.
+- Milestone checkout URLs are stored in a private server-only session table, reused for retries, and deleted after payment resolution. Failed initialization attempts can be safely retried.
+- Freelancer payouts are now supported separately from Vendor Centre: freelancers can save a masked payout destination, request their full available balance by currency, and view request status. Admins can approve/reject and confirm external transfers; rejection releases reserved earnings. No automatic bank transfer is initiated.
+- Live data shows 2 verified employers, 1 published job, 3 applications (2 submitted and 1 accepted), 1 offered engagement and 1 planned/unpaid milestone. There are 0 milestone payments, 0 freelancer earnings rows and 0 Work payout requests. The existing offered GHS 10 test engagement remains untouched. The Work payout flow is deployed but cannot yet be live-tested because no freelancer earnings have been generated.
+- The complete candidate-to-employer-to-paid-milestone-to-completion-to-freelancer-payout journey still needs controlled end-to-end acceptance with separate employer and candidate accounts.
 
 #### NBJ Business
 
@@ -319,7 +322,7 @@ This section is the current audit baseline and supersedes older status notes whe
 #### Admin Centre
 
 - The live owner identity passes both administrator gates: the platform owner email allowlist and `profiles.role = 'admin'`.
-- Admin pages/routes exist for product management, vendor review, Work employer verification, vendor payouts, refunds, product reviews, support and Academy finance.
+- Admin pages/routes exist for product management, vendor review, Work employer verification, vendor payouts, Work freelancer payouts, refunds, product reviews, support and Academy finance. Vendor and Work payout decisions record administrator attribution and require confirmation of external transfers before marking requests paid.
 - No dedicated platform-wide user/role management screen, unified audit trail, disputes console or cross-module reporting dashboard was found in the current Admin Centre. Decide which of these are required for the first public release rather than expanding scope without a decision.
 
 #### Notifications and support
@@ -330,8 +333,8 @@ This section is the current audit baseline and supersedes older status notes whe
 
 ### Security, data and infrastructure findings
 
-- Live Supabase schema: 59 public tables, all 59 with RLS enabled; 123 public policies; 64 public routines.
-- All 61 public SECURITY DEFINER functions have an explicit `search_path`.
+- Live Supabase schema: 63 public tables, all 63 with RLS enabled; 123 public policies; 68 public routines.
+- All 65 public SECURITY DEFINER functions have an explicit `search_path`.
 - Seven RLS-enabled tables have no policies, but they also have no direct table privileges for `anon` or `authenticated`; these are currently accessed through protected server-side routes. Do not add broad client policies to them.
 - The 37 API route handlers were inventoried. Administrator routes use the platform-admin authorization helper; user-specific routes authenticate the user; the public business-enquiry route has abuse-rate protection; the Paystack webhook verifies signatures.
 - The 14 advisor warnings for anonymous-executable SECURITY DEFINER functions are not automatically vulnerabilities: the inspected functions expose public listings/profiles/reviews, certificate verification or boolean permission checks. Keep their outputs limited to intentionally public data; do not revoke them wholesale.
@@ -356,7 +359,7 @@ This section is the current audit baseline and supersedes older status notes whe
 
 1. **International payments:** verify the Ghana Flutterwave merchant account, configure server-side credentials and webhook secret, confirm each collection currency has a matching settlement/vendor-payout route, enable only those currencies, then complete sandbox and small-value live acceptance tests. Extend the verified gateway to Academy and Work only after Marketplace acceptance. The code and additive database layer are already deployed; account activation is the remaining dependency.
 2. **Vendor payout readiness:** configure a payout method for the seller account and complete a controlled small-value payout acceptance test; preserve manual-transfer confirmation until a verified transfer integration exists.
-3. **NBJ Work acceptance:** run the full employer/candidate offer, response, milestone payment, submission, review and completion flow using separate test accounts.
+3. **NBJ Work acceptance:** use a dedicated controlled employer/candidate journey to verify offer → candidate response → milestone payment → delivery → employer approval → freelancer earnings → payout request → administrator transfer confirmation. Do not alter the existing offered GHS 10 test engagement.
 4. **Business growth workflows:** exercise opportunities and connections; decide whether CRM/customer follow-up history and sales pipeline are part of the first release.
 5. **Admin completion:** decide whether user/role management, a unified audit trail, disputes and cross-module reporting are launch requirements, then build only the approved gaps.
 6. **Transactional email:** connect the permanent domain, verify the sender, configure Resend and test enquiry/team invitation delivery.
