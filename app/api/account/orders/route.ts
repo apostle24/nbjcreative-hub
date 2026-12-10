@@ -10,7 +10,7 @@ export async function GET() {
 
     const admin = createAdminClient();
     const { data: orders, error: ordersError } = await admin.from("orders")
-      .select("id, reference, amount, currency, payment_status, fulfillment_status, paid_at, created_at")
+      .select("id, reference, amount, currency, payment_status, fulfillment_status, provider, paid_at, created_at")
       .eq("customer_id", user.id).order("created_at", { ascending: false });
 
     if (ordersError) throw ordersError;

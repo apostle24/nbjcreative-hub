@@ -6,7 +6,7 @@ import { ArrowLeft, LockKeyhole, Truck } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { readCart } from "@/lib/cart";
 
-type Order = { order_id: string; order_reference: string; order_amount: number | string; order_currency: string };
+type Order = { order_id: string; order_reference: string; order_amount: number | string; order_currency: string; payment_provider: "paystack" | "flutterwave" };
 type Shipping = { full_name: string; phone: string; address_line1: string; address_line2: string; city: string; region: string; postal_code: string; country: string; instructions: string };
 const emptyShipping: Shipping = { full_name: "", phone: "", address_line1: "", address_line2: "", city: "", region: "", postal_code: "", country: "", instructions: "" };
 
@@ -49,7 +49,7 @@ export default function CheckoutPage() {
     if (!order) return;
     setPaying(true); setError("");
     try {
-      const response = await fetch("/api/payments/paystack/initialize", {
+      const response = await fetch(order.payment_provider === "flutterwave" ? "/api/payments/flutterwave/initialize" : "/api/payments/paystack/initialize", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ orderReference: order.order_reference })
       });
@@ -100,7 +100,7 @@ export default function CheckoutPage() {
       {!loading && email && error && !order && <p role="alert" className="mt-6 rounded-xl bg-rose-50 p-4 text-sm text-rose-700">{error}</p>}
       {!loading && email && !order && <section className="mt-8 rounded-2xl bg-white p-8">
         <div className="flex items-center gap-3"><LockKeyhole className="text-teal"/><div><h2 className="font-bold text-ink">Customer details</h2><p className="text-sm text-slate-500">{email}</p></div></div>
-        <p className="mt-6 text-sm leading-6 text-slate-600">Your order will use current published prices stored securely by NBJCreative Hub. Payment is collected only through Paystack.</p>
+        <p className="mt-6 text-sm leading-6 text-slate-600">Your order will use current published prices stored securely by NBJCreative Hub. The available payment provider is selected according to your order currency and the merchant account's enabled payment options.</p>
         {hasPhysical && <div className="mt-7 border-t border-slate-100 pt-6">
           <div className="flex items-center gap-2"><Truck className="text-teal" size={19}/><h2 className="font-bold text-ink">Delivery address</h2></div>
           <p className="mt-1 text-xs leading-5 text-slate-500">Your cart contains a physical product. Provide where the seller should deliver it.</p>
@@ -123,9 +123,9 @@ export default function CheckoutPage() {
       {!loading && order && <section className="mt-8 rounded-2xl bg-white p-8">
         <div className="text-sm font-bold text-teal">Order created</div><h2 className="mt-2 text-2xl font-extrabold text-ink">Order {order.order_reference}</h2>
         <p className="mt-3 text-sm text-slate-500">Amount recorded: <strong className="text-ink">{new Intl.NumberFormat("en", {style:"currency",currency:order.order_currency}).format(Number(order.order_amount))}</strong></p>
-        <p className="mt-5 rounded-xl bg-amber-50 p-4 text-sm leading-6 text-amber-800">Continue to Paystack's secure checkout. Your order is marked paid only after the server verifies the transaction amount and currency.</p>
+        <p className="mt-5 rounded-xl bg-amber-50 p-4 text-sm leading-6 text-amber-800">Continue to the secure checkout provided by {order.payment_provider === "flutterwave" ? "Flutterwave" : "Paystack"}. Your order is marked paid only after the server verifies the transaction amount and currency.</p>
         {error && <p role="alert" className="mt-4 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
-        <button onClick={startPayment} disabled={paying} className="mt-6 w-full rounded-full bg-teal px-7 py-4 text-sm font-bold text-white hover:bg-ink disabled:opacity-50">{paying ? "Connecting to Paystack..." : "Pay now with Paystack"}</button>
+        <button onClick={startPayment} disabled={paying} className="mt-6 w-full rounded-full bg-teal px-7 py-4 text-sm font-bold text-white hover:bg-ink disabled:opacity-50">{paying ? "Connecting to payment provider..." : "Pay now with " + (order.payment_provider === "flutterwave" ? "Flutterwave" : "Paystack")}</button>
         <Link href="/#shop" className="mt-4 inline-flex text-sm font-semibold text-slate-500 hover:text-teal">Continue shopping</Link>
       </section>}
     </div>

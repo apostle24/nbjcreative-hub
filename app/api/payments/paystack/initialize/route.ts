@@ -16,9 +16,12 @@ export async function POST(request: Request) {
 
     const admin = createAdminClient();
     const { data: order, error } = await admin.from("orders")
-      .select("id, reference, customer_id, customer_email, amount, currency, payment_status")
+      .select("id, reference, customer_id, customer_email, amount, currency, payment_status, provider")
       .eq("reference", orderReference).eq("customer_id", user.id).maybeSingle();
     if (error || !order) return NextResponse.json({ error: "We could not find this order in your account." }, { status: 404 });
+    if (order.provider !== "paystack") {
+      return NextResponse.json({ error: "This order is assigned to a different payment provider." }, { status: 409 });
+    }
     if (order.payment_status !== "pending") {
       return NextResponse.json({ error: "This order is no longer available for payment. Please create a new order or contact support." }, { status: 409 });
     }
