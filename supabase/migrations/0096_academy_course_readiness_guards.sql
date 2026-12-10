@@ -89,7 +89,9 @@ begin
   end if;
   return new;
 end;
-$$;
+$;
+
+revoke all on function public.prevent_empty_academy_course_publication() from public, anon, authenticated;
 
 drop trigger if exists academy_course_requires_lesson_before_publish
   on public.academy_courses;
@@ -143,7 +145,9 @@ begin
 
   return old;
 end;
-$$;
+$;
+
+revoke all on function public.prevent_deleting_last_academy_lesson() from public, anon, authenticated;
 
 drop trigger if exists academy_course_keep_last_lesson
   on public.academy_lessons;
