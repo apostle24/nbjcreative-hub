@@ -33,6 +33,7 @@ export async function POST(request: Request) {
     if (payment.status !== "success") {
       if (payment.status === "failed" || payment.status === "abandoned") {
         await admin.from("work_milestone_payments").update({ status: "failed" }).eq("id", record.id).eq("status", "pending");
+        await admin.from("work_milestone_payment_sessions").delete().eq("payment_id", record.id);
       }
       return NextResponse.json({ error: payment.status === "pending" ? "Paystack is still processing this payment. Check again shortly." : "Paystack did not complete this payment. You may start a new attempt." }, { status: 409 });
     }
@@ -44,6 +45,7 @@ export async function POST(request: Request) {
       p_amount_subunits: Number(payment.amount), p_currency: String(payment.currency)
     });
     if (error || !data?.[0]) return NextResponse.json({ error: "Payment was verified but could not be recorded. Contact support and do not pay again." }, { status: 500 });
+    await admin.from("work_milestone_payment_sessions").delete().eq("payment_id", record.id);
     return NextResponse.json({ ok: true, type: "work_milestone", milestoneId: data[0].milestone_id, alreadyPaid: data[0].already_paid });
   } catch {
     return NextResponse.json({ error: "Unable to verify this payment. Please try again." }, { status: 500 });

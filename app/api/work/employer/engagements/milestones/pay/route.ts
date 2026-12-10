@@ -34,10 +34,21 @@ export async function POST(request: Request) {
     if ((earlier || []).some(row => row.status !== "approved")) return NextResponse.json({ error: "Pay and complete earlier milestones before starting this one." }, { status: 409 });
 
     const { data: existing, error: existingError } = await admin.from("work_milestone_payments")
-      .select("id,reference,status").eq("milestone_id", milestone.id).maybeSingle();
+      .select("id,reference,status,created_at").eq("milestone_id", milestone.id).maybeSingle();
     if (existingError) return NextResponse.json({ error: "Could not check milestone payment status." }, { status: 500 });
     if (existing?.status === "paid") return NextResponse.json({ error: "This milestone has already been paid." }, { status: 409 });
-    if (existing?.status === "pending") return NextResponse.json({ error: "A payment session already exists. Use Check payment status or complete the existing checkout; do not pay again.", reference: existing.reference }, { status: 409 });
+    if (existing?.status === "pending") {
+      const { data: savedSession, error: sessionReadError } = await admin.from("work_milestone_payment_sessions")
+        .select("authorization_url").eq("payment_id", existing.id).maybeSingle();
+      if (sessionReadError) return NextResponse.json({ error: "Could not load the existing checkout session." }, { status: 503 });
+      if (savedSession?.authorization_url) {
+        return NextResponse.json({ authorizationUrl: savedSession.authorization_url, reference: existing.reference, reused: true });
+      }
+      const ageMs = Date.now() - new Date(existing.created_at).getTime();
+      if (ageMs < 120000) {
+        return NextResponse.json({ error: "The payment session is still being prepared. Wait briefly, then try again." }, { status: 409 });
+      }
+    }
 
     const amount = Math.round(Number(milestone.amount) * 100);
     const currency = String(engagement.currency).trim().toUpperCase();
@@ -58,27 +69,60 @@ export async function POST(request: Request) {
     const reference = "NBJW-" + crypto.randomUUID().replace(/-/g,"").toUpperCase();
     const paymentRecord = {
       milestone_id: milestone.id, engagement_id: engagement.id, employer_id: auth.user.id,
-      freelancer_id: engagement.applicant_id, reference, amount: milestone.amount, currency, status: "pending"
+      freelancer_id: engagement.applicant_id, reference, amount: milestone.amount, currency,
+      status: "pending", paystack_transaction_id: null, paid_at: null, updated_at: new Date().toISOString()
     };
-    const { error: insertError } = existing
-      ? await admin.from("work_milestone_payments").update(paymentRecord).eq("id", existing.id).eq("status", "failed")
-      : await admin.from("work_milestone_payments").insert(paymentRecord);
-    if (insertError) return NextResponse.json({ error: "A payment record already exists or could not be created. Refresh before retrying." }, { status: 409 });
+    let paymentId = "";
+    if (existing) {
+      const { error: deleteSessionError } = await admin.from("work_milestone_payment_sessions").delete().eq("payment_id", existing.id);
+      if (deleteSessionError) return NextResponse.json({ error: "Could not reset the previous checkout session. Please contact support." }, { status: 503 });
+      const query = admin.from("work_milestone_payments").update(paymentRecord).eq("id", existing.id);
+      const { data: saved, error: saveError } = existing.status === "pending"
+        ? await query.eq("status", "pending").lt("created_at", new Date(Date.now() - 120000).toISOString()).select("id").maybeSingle()
+        : await query.eq("status", "failed").select("id").maybeSingle();
+      if (saveError) return NextResponse.json({ error: "Could not reset the failed payment attempt." }, { status: 500 });
+      if (!saved) return NextResponse.json({ error: "Another request is already preparing this milestone payment. Refresh and try again." }, { status: 409 });
+      paymentId = saved.id;
+    } else {
+      const { data: created, error: insertError } = await admin.from("work_milestone_payments")
+        .insert(paymentRecord).select("id").single();
+      if (insertError || !created) return NextResponse.json({ error: "A payment record already exists or could not be created. Refresh before retrying." }, { status: 409 });
+      paymentId = created.id;
+    }
 
     const siteUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim() || "https://nbjcreative-hub.onrender.com";
-    const response = await fetch("https://api.paystack.co/transaction/initialize", {
-      method: "POST", headers: { Authorization: "Bearer " + secret, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        email, amount, currency, reference, callback_url: siteUrl + "/payment/callback",
-        metadata: { payment_type: "work_milestone", work_reference: reference, milestone_id: milestone.id, engagement_id: engagement.id, employer_id: auth.user.id }
-      }), cache: "no-store"
-    });
-    const result = await response.json();
-    if (!response.ok || !result?.status || !result?.data?.authorization_url) {
-      await admin.from("work_milestone_payments").update({ status: "failed" }).eq("reference", reference).eq("status", "pending");
+    let response: Response;
+    try {
+      response = await fetch("https://api.paystack.co/transaction/initialize", {
+        method: "POST", headers: { Authorization: "Bearer " + secret, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email, amount, currency, reference, callback_url: siteUrl + "/payment/callback",
+          metadata: { payment_type: "work_milestone", work_reference: reference, milestone_id: milestone.id, engagement_id: engagement.id, employer_id: auth.user.id }
+        }), cache: "no-store", signal: AbortSignal.timeout(20000)
+      });
+    } catch {
+      await admin.from("work_milestone_payments").update({ status: "failed" }).eq("id", paymentId).eq("status", "pending");
+      return NextResponse.json({ error: "Paystack could not be reached. The attempt is closed; you can safely retry." }, { status: 502 });
+    }
+    let result: any;
+    try { result = await response.json(); }
+    catch {
+      await admin.from("work_milestone_payments").update({ status: "failed" }).eq("id", paymentId).eq("status", "pending");
+      return NextResponse.json({ error: "Paystack returned an unreadable checkout response. You can safely retry." }, { status: 502 });
+    }
+    const authorizationUrl = result?.data?.authorization_url;
+    if (!response.ok || !result?.status || typeof authorizationUrl !== "string" || !authorizationUrl.startsWith("https://")) {
+      await admin.from("work_milestone_payments").update({ status: "failed" }).eq("id", paymentId).eq("status", "pending");
       return NextResponse.json({ error: result?.message || "Paystack could not initialize this milestone payment." }, { status: 502 });
     }
-    return NextResponse.json({ authorizationUrl: result.data.authorization_url, reference });
+    const { error: sessionSaveError } = await admin.from("work_milestone_payment_sessions").insert({
+      payment_id: paymentId, authorization_url: authorizationUrl
+    });
+    if (sessionSaveError) {
+      await admin.from("work_milestone_payments").update({ status: "failed" }).eq("id", paymentId).eq("status", "pending");
+      return NextResponse.json({ error: "The checkout link could not be saved. No payment link was released; you can safely retry." }, { status: 503 });
+    }
+    return NextResponse.json({ authorizationUrl, reference });
   } catch {
     return NextResponse.json({ error: "Unable to start milestone payment. Please try again." }, { status: 500 });
   }

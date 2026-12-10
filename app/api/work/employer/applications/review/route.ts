@@ -5,6 +5,15 @@ import { createAdminClient } from "@/lib/supabase/admin";
 export const dynamic = "force-dynamic";
 
 const allowedStatuses = ["viewed", "shortlisted", "interviewing", "accepted", "rejected"] as const;
+const allowedTransitions: Record<string, readonly string[]> = {
+  submitted: ["submitted", "viewed", "shortlisted", "interviewing", "accepted", "rejected"],
+  viewed: ["viewed", "shortlisted", "interviewing", "accepted", "rejected"],
+  shortlisted: ["shortlisted", "interviewing", "accepted", "rejected"],
+  interviewing: ["interviewing", "shortlisted", "accepted", "rejected"],
+  accepted: ["accepted"],
+  rejected: ["rejected"],
+  withdrawn: []
+};
 
 export async function POST(request: Request) {
   try {
@@ -53,6 +62,14 @@ export async function POST(request: Request) {
     if (employer?.owner_id !== auth.user.id) {
       return NextResponse.json({ ok: false, error: "You are not authorised to review this application." }, { status: 403 });
     }
+    if (!allowedTransitions[application.status]?.includes(status)) {
+      return NextResponse.json({
+        ok: false,
+        error: application.status === "accepted" || application.status === "rejected"
+          ? "Accepted and rejected hiring decisions are final and cannot be changed here."
+          : "This application can no longer move to the requested hiring status."
+      }, { status: 409 });
+    }
 
     const { data: saved, error: saveError } = await admin
       .from("work_job_applications")
@@ -63,6 +80,7 @@ export async function POST(request: Request) {
         interview_at: status === "interviewing" ? interviewAt : null
       })
       .eq("id", applicationId)
+      .eq("status", application.status)
       .select("id,status,employer_note,quality_score,interview_at")
       .maybeSingle();
 
