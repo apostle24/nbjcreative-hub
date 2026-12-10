@@ -66,7 +66,7 @@ export async function POST(request: Request) {
       return NextResponse.json({
         ok: false,
         error: application.status === "accepted" || application.status === "rejected"
-          ? "This hiring decision is final. An accepted application cannot be reversed after an engagement offer."
+          ? "Accepted and rejected hiring decisions are final and cannot be changed here."
           : "This application can no longer move to the requested hiring status."
       }, { status: 409 });
     }
