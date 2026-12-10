@@ -11,9 +11,9 @@ export async function POST(request: Request) {
   const signingSecret = process.env.PAYSTACK_WEBHOOK_SECRET;
   const modernSignature = request.headers.get("paystack-signature") || "";
   const legacySignature = request.headers.get("x-paystack-signature") || "";
-  const signatureValid = modernSignature
-    ? Boolean(signingSecret && validSigningSecretSignature(rawBody, modernSignature, signingSecret))
-    : Boolean(legacySignature && validLegacySignature(rawBody, legacySignature, secret));
+  const signatureValid = isValidPaystackWebhookSignature(
+    rawBody, modernSignature, legacySignature, signingSecret, secret
+  );
   if (!signatureValid) return NextResponse.json({ error: "Invalid webhook signature." }, { status: 401 });
 
   let event: any;
