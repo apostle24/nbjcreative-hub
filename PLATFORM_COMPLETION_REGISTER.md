@@ -937,3 +937,42 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 - **Deployment:** no Work application change or production database change deployed.
 
 **Next action:** complete PR #56 CI and a safe concurrency test, then proceed with the agreed Vendor Centre and Business acceptance review. Keep Marketplace checkout and the existing Academy learning UI unchanged.
+
+
+## Vendor Centre fulfilment and payout integration review — 2026-12-10
+
+**Review scope**
+- Read-only review of live vendor/order/fulfilment/payout records, vendor and customer order pages, vendor deliverable upload/download routes, payout APIs, customer service acceptance flow, relevant RLS/storage policies and database RPC definitions.
+- Marketplace Paystack checkout was not rebuilt, modified, reconfigured or re-tested. The user-confirmed working checkout remains preserved.
+- No production orders, payment records, vendor data, payout destinations, storage files, migrations, RLS policies, provider settings or secrets were changed.
+
+**Live data snapshot**
+- Approved vendor profiles: 2.
+- Orders: 14 total — 1 paid, 13 pending.
+- Order items: 21 total — 11 vendor-attributed, 10 without a vendor attribution. The 10 unattributed items are pending; no paid item is missing vendor attribution.
+- Vendor-attributed paid items: 2 across 1 paid order (one digital item and one online-service item).
+- The paid online-service item is still `not_started`; no service deliverables have been uploaded.
+- All 21 items currently show `item_fulfillment_status = unfulfilled`; this field is not the fulfillment mechanism for digital or online-service products.
+- Service-deliverable rows: 0.
+- Vendor payout methods: 0.
+- Vendor payout requests: 0.
+- This is evidence that the payment/order record exists, not evidence that seller fulfilment or payout has been exercised.
+
+**Source/database controls verified**
+- Vendor order list uses the authenticated owner's approved vendor profile and `get_vendor_orders()`, which scopes order items by purchase-time `vendor_id` and approved vendor ownership.
+- Physical fulfilment RPC locks the item and order, checks seller ownership and paid status, rejects non-physical items and backward status transitions, requires tracking information before `shipped`, and recalculates mixed-order fulfillment state.
+- Online-service fulfilment RPC locks the item and order, checks approved vendor ownership and paid status, requires valid transitions (`not_started`/`revision_requested` → `in_progress` → `submitted`), and requires a delivery note before submission.
+- Vendor deliverable upload route checks signed-in approved vendor, item/vendor ownership, online-service type, paid order and `in_progress` state; limits each file to 50 MB and 10 files per order item; stores in the private `service-deliverables` bucket and removes the uploaded object if metadata insertion fails.
+- Customer order API only attaches service-deliverable metadata to the customer's own paid/refunded order and service items in submitted/completed/refunded states. Download route independently checks the signed-in customer owns the paid order and that the service is submitted/completed before issuing a 60-second signed URL.
+- Customer service response RPC checks `auth.uid()` owns the order, requires a paid online-service item and submitted state, then permits either revision request (with a note) or completion. Completion recomputes overall mixed-order fulfilment.
+- Vendor payout details API requires an approved vendor and masks destination references in responses. Payout requests snapshot payout details so later method changes do not rewrite an existing request.
+- Vendor earnings RPC derives gross sales from paid vendor-attributed order items and subtracts pending/approved/paid payout requests from available balance. Payout request RPC locks the vendor row, validates destination/currency and available balance, then records the request. Admin payout API uses the platform-admin guard and compare-and-set status update; marking paid requires explicit confirmation that an external transfer has already happened.
+- Vendor payout remains a manual external settlement process; no automated bank/mobile-money transfer is claimed.
+- Candidate/employer and service-deliverable buckets remain private. Vendor/customer routes and storage policies restrict access to the owning vendor, customer, or authorised employer as appropriate.
+
+**Classification**
+- **Working by source/database review:** vendor order attribution, physical/service fulfilment state guards, private service file delivery path, customer revision/completion path, payout balance reservation and admin manual settlement gate.
+- **Still outstanding:** actual vendor/customer two-account browser acceptance for a paid physical shipment and customer receipt; paid online-service start → file upload → submit → customer download → revision → resubmit → customer completion; vendor earnings → payout destination → payout request → admin review/manual transfer; notification delivery and cross-account denial tests.
+- **Deployment:** no Vendor Centre or Marketplace application/database changes deployed.
+
+**Next action:** continue with the agreed Business workspace/opportunity/connection integration review. Preserve Marketplace Paystack and existing vendor publishing flows.
