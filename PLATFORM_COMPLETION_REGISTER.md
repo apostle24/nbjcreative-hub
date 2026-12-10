@@ -1120,3 +1120,35 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 3. Continue Business UI/API multi-workspace selector consistency checks and authenticated finance/invitation flows.
 4. Continue Work retry concurrency stress test.
 5. Keep all changes in reviewed draft PRs and validation only until explicit production rollout approval.
+
+
+## Customer physical-order receipt confirmation — implementation draft — 2026-12-10
+
+**Scope and design**
+- Added migration `0103_customer_physical_receipt_confirmation.sql` with nullable `order_items.customer_received_at` and `customer_received_by` audit fields.
+- Added `confirm_physical_order_receipt(uuid)`, a SECURITY DEFINER RPC with an empty search path. It requires an authenticated caller, verifies the order belongs to that caller, requires paid order status, physical item type and seller-delivered state, and locks the order item before writing the confirmation.
+- Confirmation is idempotent: repeated calls return the original timestamp and do not replace the original actor or timestamp.
+- Function execution is revoked from PUBLIC/anon and granted to authenticated. No direct authenticated table UPDATE grant was added.
+- Added `POST /api/account/orders/confirm-receipt` using the signed-in session client and the protected RPC. Added the confirmation state/action to Customer → My Orders and included the audit fields in the order-history API response.
+- Seller delivery and customer receipt remain separate states. The feature does not modify payment state, Paystack checkout, stock, vendor shipment status or order-level fulfilment calculations.
+
+**Isolated validation**
+- Applied migration 0103 only to validation project `xuhqtnubspmferixuzxh`; production project `bawlacbsqcbylisjvmwp` was not modified.
+- Synthetic customer successfully confirmed the delivered, paid physical validation item.
+- Retry returned the same original timestamp with `already_confirmed=true`.
+- A different synthetic user was denied when attempting to confirm the item.
+- The same customer was denied when attempting to confirm an online-service item.
+- Confirmed function privilege boundary: anon cannot execute; authenticated can execute.
+- No real orders, customer accounts, payments or shipments were changed.
+
+**Not yet verified**
+- CI/typecheck/build for this feature branch.
+- Authenticated HTTP endpoint and browser/UI interaction; validation identities are SQL-only and cannot sign in.
+- Explicit negative-case tests for unpaid and not-yet-delivered physical items remain to be run.
+- Production migration and release have not been approved or performed.
+
+**Next**
+1. Run CI and review the draft PR.
+2. Provision an isolated authenticated app session to verify the POST endpoint and My Orders button end to end.
+3. Test unpaid and not-delivered rejection paths in validation.
+4. Keep production unchanged until explicit rollout approval.
