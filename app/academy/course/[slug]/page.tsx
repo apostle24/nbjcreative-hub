@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { isAcademyCourseReadyForEnrollment } from "@/lib/academy-course-readiness";
 
 type Course = {
   id: string; title: string; slug: string; short_description: string;
