@@ -1,39 +1,8 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { isValidPaystackWebhookSignature } from "@/lib/paystack-webhook-signature";
 
 export const runtime = "nodejs";
-
-function safeHexEqual(expected: Buffer, suppliedHex: string) {
-  if (!/^[0-9a-f]{128}$/i.test(suppliedHex)) return false;
-  const supplied = Buffer.from(suppliedHex, "hex");
-  return supplied.length === expected.length && timingSafeEqual(expected, supplied);
-}
-function validLegacySignature(rawBody: Buffer, signature: string, secret: string) {
-  return safeHexEqual(createHmac("sha512", secret).update(rawBody).digest(), signature);
-}
-function validSigningSecretSignature(rawBody: Buffer, header: string, secret: string) {
-  const parts = header.split(",");
-  let timestamp: number | null = null;
-  const signatures: string[] = [];
-  for (const part of parts) {
-    const separator = part.indexOf("=");
-    if (separator < 0) continue;
-    const key = part.slice(0, separator).trim();
-    const value = part.slice(separator + 1).trim();
-    if (key === "t") {
-      if (timestamp !== null || !/^\d+$/.test(value)) return false;
-      timestamp = Number(value);
-    } else if (key === "v1") {
-      const colon = value.indexOf(":");
-      if (colon >= 0) signatures.push(value.slice(colon + 1));
-    }
-  }
-  if (timestamp === null || signatures.length === 0 || !Number.isSafeInteger(timestamp) ||
-      Math.abs(Math.floor(Date.now() / 1000) - timestamp) > 300) return false;
-  const expected = createHmac("sha512", secret).update(String(timestamp) + ".").update(rawBody).digest();
-  return signatures.some(signature => safeHexEqual(expected, signature));
-}
 
 export async function POST(request: Request) {
   const secret = process.env.PAYSTACK_SECRET_KEY;
