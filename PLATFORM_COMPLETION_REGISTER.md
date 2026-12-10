@@ -1,6 +1,6 @@
 # NBJCreative Hub — Platform Completion Register
 
-Last reviewed: 2026-11-25
+Last reviewed: 2026-12-10
 Repository: apostle24/nbjcreative-hub
 
 This register separates code presence from verified user journeys. A route, migration or database function is not automatically considered production-ready.
@@ -273,11 +273,11 @@ This section is the current audit baseline and supersedes older status notes whe
 ### Audit evidence and current deployment
 
 - Reviewed the current GitHub source tree, 37 API route handlers, key module pages, payment and fulfilment functions, live Supabase schema/data, Supabase security/performance advisors, Render service configuration, environment-variable names, deployment history and CI.
-- Current main application commit: `c6bf162322c41d7126f68c73b0a71fa321cbce5c`.
+- Current main application commit: `7b5ec2cd591dbe8fcdf455eed144593c3ee343ac` (Render deployment `dep-dcdb4v97lnhs73884rb0` is **LIVE**).
 - The Paystack webhook signature fallback correction and the country-aware Paystack currency guards are merged and **LIVE on Render**.
 - Dependency remediation is also merged and **LIVE on Render**: Vitest 5.1.2 and PostCSS 8.5.34 (including Next.js's nested PostCSS override). The latest full and production-only npm audits both report **zero vulnerabilities**.
 - CI passed automated tests, TypeScript checking and the production build. The CI workflow now reports full and production-only dependency audits.
-- The current suite has 4 test files and 20 test cases. Coverage is still unit-level; there is no complete browser-based end-to-end suite. The CI workflow does not currently run the lint script.
+- The current suite has 6 test files and 25 test cases. Coverage is still unit-level; there is no complete browser-based end-to-end suite. The CI workflow does not currently run the lint script.
 
 ### Current module status from live data and source
 
@@ -290,7 +290,7 @@ This section is the current audit baseline and supersedes older status notes whe
 - The online-service item in the paid test order is still `not_started` with no deliverable. This is awaiting seller fulfilment, not a checkout defect.
 - The customer refund workflow exists, but it only accepts successfully paid Paystack orders and currently supports full-order refunds. A pending order is not eligible for a refund request.
 - Vendor payout logic and administrator review exist, but there are currently no saved vendor payout methods and no vendor payout requests. Paid seller-attributed sales currently total GHS 22. The manual external-transfer process has not yet been exercised end to end.
-- Important currency gap: the vendor product form offers GHS, USD, GBP and EUR, while all marketplace checkouts use Paystack. Paystack's current published currency availability for Ghana-based businesses is GHS; international card customers can pay a Ghana merchant in GHS. One live product is priced in USD, so international pricing/payment coverage is not complete. A country-aware server-side guard now blocks unsupported Paystack currencies before order creation and again at payment initialization. Existing prices are unchanged; the USD product remains listed but cannot be paid through Paystack until another provider is enabled. Evaluate and configure a Ghana-eligible second gateway before promising multi-currency checkout.
+- Currency gap and new gateway status: a provider-aware Marketplace payment layer and Flutterwave hosted checkout, transaction verification, signed webhook, payment-attempt table and idempotent fulfilment are now merged and **LIVE on Render**. The additive Supabase migration `marketplace_provider_agnostic_payments` is applied. Paystack remains the default for supported currencies, including the owner-tested GHS flow. Render currently has no `FLW_SECRET_KEY`, `FLW_SECRET_HASH` or `FLW_ENABLED_CURRENCIES`, so Flutterwave is deliberately disabled. Do not enable a foreign currency merely because Flutterwave can collect it: the verified merchant account must also have an approved settlement and vendor-payout path for that currency. The existing USD product remains listed and unchanged; it cannot be purchased until that path is configured. The new gateway currently covers Marketplace only; Academy and Work remain Paystack-only.
 
 #### NBJ Academy
 
@@ -349,7 +349,7 @@ This section is the current audit baseline and supersedes older status notes whe
 
 ### Remaining work — fixed order, no module rotation
 
-1. **International payments:** confirm the intended Ghana merchant settlement model, verify a Flutterwave account (or another eligible provider), then implement and test a second gateway without changing the working Paystack GHS path or existing product prices.
+1. **International payments:** verify the Ghana Flutterwave merchant account, configure server-side credentials and webhook secret, confirm each collection currency has a matching settlement/vendor-payout route, enable only those currencies, then complete sandbox and small-value live acceptance tests. Extend the verified gateway to Academy and Work only after Marketplace acceptance. The code and additive database layer are already deployed; account activation is the remaining dependency.
 2. **Vendor payout readiness:** configure a payout method for the seller account and complete a controlled small-value payout acceptance test; preserve manual-transfer confirmation until a verified transfer integration exists.
 3. **NBJ Work acceptance:** run the full employer/candidate offer, response, milestone payment, submission, review and completion flow using separate test accounts.
 4. **Business growth workflows:** exercise opportunities and connections; decide whether CRM/customer follow-up history and sales pipeline are part of the first release.
