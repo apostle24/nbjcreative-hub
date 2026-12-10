@@ -12,10 +12,23 @@ export async function verifyAndFulfillFlutterwaveMarketplacePayment(
   if (!secret) return { ok: false, status: 503, error: "Flutterwave verification is not configured." };
   if (!transactionId || !txRef) return { ok: false, status: 400, error: "Flutterwave transaction details are missing." };
 
+  const response = await fetch("https://api.flutterwave.com/v3/transactions/" + encodeURIComponent(transactionId) + "/verify", {
+    headers: { Authorization: "Bearer " + secret }, cache: "no-store"
+  });
+  const result = await response.json();
+  const payment = result?.data;
+  if (!response.ok || result?.status !== "success" || !payment) {
+    return { ok: false, status: 502, error: result?.message || "Flutterwave could not verify this transaction." };
+  }
+  const verifiedTxRef = typeof payment.tx_ref === "string" ? payment.tx_ref : "";
+  if (!verifiedTxRef || (txRef && verifiedTxRef !== txRef)) {
+    return { ok: false, status: 409, error: "Flutterwave's verified transaction reference does not match this checkout." };
+  }
+
   const admin = createAdminClient();
   const { data: attempt, error: attemptError } = await admin.from("marketplace_payment_attempts")
     .select("id,order_id,tx_ref,amount,currency,status,transaction_id")
-    .eq("tx_ref", txRef).maybeSingle();
+    .eq("tx_ref", verifiedTxRef).maybeSingle();
   if (attemptError || !attempt) return { ok: false, status: 404, error: "This Flutterwave checkout reference was not found." };
   if (attempt.status === "paid" && attempt.transaction_id === transactionId) {
     const { data: paidOrder } = await admin.from("orders").select("reference,customer_id")
@@ -40,20 +53,12 @@ export async function verifyAndFulfillFlutterwaveMarketplacePayment(
     return { ok: false, status: 409, error: "This order is no longer payable." };
   }
 
-  const response = await fetch("https://api.flutterwave.com/v3/transactions/" + encodeURIComponent(transactionId) + "/verify", {
-    headers: { Authorization: "Bearer " + secret }, cache: "no-store"
-  });
-  const result = await response.json();
-  const payment = result?.data;
-  if (!response.ok || result?.status !== "success" || !payment) {
-    return { ok: false, status: 502, error: result?.message || "Flutterwave could not verify this transaction." };
-  }
   const paidAmount = Number(payment.amount);
   const expectedAmount = Number(attempt.amount);
   const paidCurrency = String(payment.currency || "").trim().toUpperCase();
   if (String(payment.id) !== transactionId ||
       payment.status !== "successful" ||
-      payment.tx_ref !== txRef ||
+      payment.tx_ref !== attempt.tx_ref ||
       !Number.isFinite(paidAmount) ||
       Math.round(paidAmount * 100) !== Math.round(expectedAmount * 100) ||
       paidCurrency !== String(attempt.currency).trim().toUpperCase() ||
