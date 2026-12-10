@@ -35,7 +35,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: false, error: "Only submitted milestones in an accepted engagement can be reviewed." }, { status: 409 });
 
     if (decision === "approve") {
-      const { data: approved, error: approvalError } = await admin.rpc("approve_work_milestone_and_create_earning", {
+      // Use the authenticated session so the SECURITY DEFINER RPC receives auth.uid().
+      // The RPC independently verifies employer ownership, engagement state, and payment.
+      const { data: approved, error: approvalError } = await session.rpc("approve_work_milestone_and_create_earning", {
         p_milestone_id: milestoneId, p_employer_id: auth.user.id
       });
       if (approvalError || approved !== true) return NextResponse.json({ ok: false, error: approvalError?.message || "Milestone approval could not be recorded. Confirm the milestone has been paid." }, { status: 409 });
