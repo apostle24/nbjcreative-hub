@@ -42,7 +42,7 @@ export default function WorkPayoutsPage(){
       if(!response.ok)throw new Error(result.error||"Could not submit payout request.");
       setNotice("Your full available "+currency+" Work balance has been submitted for review.");
       setNote("");await load();
-    }catch(e){setError(e instanceof Error?e.message:"Could not submit payout request.");}
+    }catch(e){setError(e instanceof Error?e.message:"Could not submit payout request.");setLoading(false);}
     finally{setSaving(false);}
   }
 
