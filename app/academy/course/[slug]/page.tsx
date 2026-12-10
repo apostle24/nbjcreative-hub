@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { isAcademyCourseReadyForEnrollment } from "@/lib/academy-course-readiness";
 
 type Course = {
   id: string; title: string; slug: string; short_description: string;
@@ -41,6 +42,7 @@ export default function AcademyCoursePage() {
   const [notice, setNotice] = useState("");
 
   const lessons = useMemo(() => sections.flatMap(section => section.lessons), [sections]);
+  const courseReady = isAcademyCourseReadyForEnrollment(lessons.length);
   const selectedLesson = lessons.find(lesson => lesson.id === selectedLessonId) ?? lessons[0] ?? null;
   const isEnrolled = enrollment?.status === "active";
   const completedCount = completed.length;
@@ -137,7 +139,10 @@ export default function AcademyCoursePage() {
   useEffect(() => { loadCourse(); }, [slug]);
 
   async function buyCourse() {
-    if (!course) return;
+    if (!course || !courseReady) {
+      setError("This course is not ready for enrolment yet. Please check back after the instructor adds lessons.");
+      return;
+    }
     if (!userId) {
       window.location.assign("/account?next=" + encodeURIComponent("/academy/course/" + slug));
       return;
@@ -164,6 +169,10 @@ export default function AcademyCoursePage() {
       return;
     }
     if (!course || Number(course.price) !== 0) return;
+    if (!courseReady) {
+      setError("This course is not ready for enrolment yet. Please check back after the instructor adds lessons.");
+      return;
+    }
     setBusy(true); setError(""); setNotice("");
     const { error: enrolError } = await createClient().from("academy_enrollments")
       .insert({ course_id: course.id, student_id: userId, status: "active" });
@@ -231,7 +240,7 @@ export default function AcademyCoursePage() {
       {course && <>
         <section className="mt-5 overflow-hidden rounded-3xl border border-slate-200 bg-white">
           {course.thumbnail_url && <img src={course.thumbnail_url} alt="" className="h-56 w-full object-cover md:h-72"/>}
-          <div className="grid gap-6 p-6 md:grid-cols-[1fr_auto] md:p-9"><div><p className="text-xs font-bold uppercase tracking-[.2em] text-teal-700">NBJ Academy · {course.category}</p><h1 className="mt-3 text-3xl font-extrabold tracking-tight text-slate-900 md:text-4xl">{course.title}</h1><p className="mt-3 max-w-3xl text-sm leading-7 text-slate-600">{course.short_description}</p><div className="mt-4 flex flex-wrap gap-2 text-xs font-semibold text-slate-600"><span className="rounded-full bg-slate-100 px-3 py-2">{course.level.replace("_"," ")}</span><span className="rounded-full bg-slate-100 px-3 py-2">{course.language}</span><span className="rounded-full bg-slate-100 px-3 py-2">{lessons.length} available lessons</span></div></div><div className="min-w-52 rounded-2xl bg-slate-50 p-5"><p className="text-2xl font-extrabold text-slate-900">{formatPrice()}</p>{isEnrolled ? <p className="mt-2 text-sm font-bold text-emerald-700">You're enrolled</p> : Number(course.price) === 0 ? <button type="button" disabled={busy} onClick={enrolFree} className="mt-4 w-full rounded-xl bg-teal-700 px-5 py-3 text-sm font-bold text-white disabled:opacity-50">{busy ? "Please wait..." : userId ? "Enrol for free" : "Sign in to enrol"}</button> : <button type="button" disabled={busy} onClick={buyCourse} className="mt-4 w-full rounded-xl bg-teal-700 px-5 py-3 text-sm font-bold text-white disabled:opacity-50">{busy ? "Preparing checkout..." : userId ? "Buy course" : "Sign in to purchase"}</button>}{isEnrolled && <div className="mt-4"><div className="flex justify-between text-xs font-semibold text-slate-600"><span>Your progress</span><span>{progress}%</span></div><div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-200"><div className="h-full rounded-full bg-teal-600" style={{width: progress+"%"}}/></div><p className="mt-2 text-xs text-slate-500">{completedCount} of {lessons.length} lessons completed</p></div>}</div></div>
+          <div className="grid gap-6 p-6 md:grid-cols-[1fr_auto] md:p-9"><div><p className="text-xs font-bold uppercase tracking-[.2em] text-teal-700">NBJ Academy · {course.category}</p><h1 className="mt-3 text-3xl font-extrabold tracking-tight text-slate-900 md:text-4xl">{course.title}</h1><p className="mt-3 max-w-3xl text-sm leading-7 text-slate-600">{course.short_description}</p><div className="mt-4 flex flex-wrap gap-2 text-xs font-semibold text-slate-600"><span className="rounded-full bg-slate-100 px-3 py-2">{course.level.replace("_"," ")}</span><span className="rounded-full bg-slate-100 px-3 py-2">{course.language}</span><span className="rounded-full bg-slate-100 px-3 py-2">{lessons.length} available lessons</span></div></div><div className="min-w-52 rounded-2xl bg-slate-50 p-5"><p className="text-2xl font-extrabold text-slate-900">{formatPrice()}</p>{isEnrolled ? <p className="mt-2 text-sm font-bold text-emerald-700">You're enrolled</p> : !courseReady ? <p className="mt-3 text-sm font-semibold text-amber-800">Enrolment unavailable: course lessons are being prepared.</p> : Number(course.price) === 0 ? <button type="button" disabled={busy} onClick={enrolFree} className="mt-4 w-full rounded-xl bg-teal-700 px-5 py-3 text-sm font-bold text-white disabled:opacity-50">{busy ? "Please wait..." : userId ? "Enrol for free" : "Sign in to enrol"}</button> : <button type="button" disabled={busy} onClick={buyCourse} className="mt-4 w-full rounded-xl bg-teal-700 px-5 py-3 text-sm font-bold text-white disabled:opacity-50">{busy ? "Preparing checkout..." : userId ? "Buy course" : "Sign in to purchase"}</button>}{isEnrolled && <div className="mt-4"><div className="flex justify-between text-xs font-semibold text-slate-600"><span>Your progress</span><span>{progress}%</span></div><div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-200"><div className="h-full rounded-full bg-teal-600" style={{width: progress+"%"}}/></div><p className="mt-2 text-xs text-slate-500">{completedCount} of {lessons.length} lessons completed</p></div>}</div></div>
         </section>
         {course.description && <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-6"><h2 className="text-lg font-extrabold text-slate-900">About this course</h2><p className="mt-3 whitespace-pre-line text-sm leading-7 text-slate-600">{course.description}</p></section>}
         {isEnrolled && quizzes.length>0 && <section className="mt-7 rounded-2xl border border-slate-200 bg-white p-6"><p className="text-xs font-bold uppercase tracking-[.2em] text-teal-700">Test your knowledge</p><h2 className="mt-1 text-xl font-extrabold text-slate-900">Course assessments</h2><div className="mt-4 grid gap-3 md:grid-cols-2">{quizzes.map(quiz=><article key={quiz.id} className="rounded-xl border border-slate-200 p-4"><h3 className="font-bold text-slate-900">{quiz.title}</h3><p className="mt-1 text-xs text-slate-500">Pass mark: {quiz.pass_mark}%</p>{quiz.instructions&&<p className="mt-2 text-sm text-slate-600">{quiz.instructions}</p>}<Link href={"/academy/quiz/"+quiz.id} className="mt-4 inline-flex rounded-xl bg-teal-700 px-4 py-2.5 text-xs font-bold text-white">Take assessment</Link></article>)}</div></section>}
@@ -254,7 +263,7 @@ export default function AcademyCoursePage() {
               {!isEnrolled && !selectedLesson.is_preview && <div className="mt-5 rounded-xl bg-amber-50 p-4 text-sm text-amber-800">Enrol in this course to unlock this lesson and track your progress.</div>}
             </div> : <p className="mt-5 text-sm text-slate-500">The instructor is preparing the course lessons. Please check back soon.</p>}
           </div>
-          <aside className="rounded-2xl border border-slate-200 bg-white p-5"><h2 className="font-extrabold text-slate-900">Course curriculum</h2><p className="mt-1 text-xs text-slate-500">{sections.length} sections · {lessons.length} lessons currently available to you</p><div className="mt-5 space-y-5">{sections.map((section,index)=><div key={section.id}><p className="text-xs font-bold uppercase tracking-wider text-teal-700">Section {index+1}</p><h3 className="mt-1 text-sm font-extrabold text-slate-800">{section.title}</h3><div className="mt-2 space-y-1">{section.lessons.map((lesson,lessonIndex)=><button key={lesson.id} type="button" onClick={()=>setSelectedLessonId(lesson.id)} className={"flex w-full items-start gap-3 rounded-lg p-3 text-left "+(selectedLesson?.id===lesson.id?"bg-teal-50":"hover:bg-slate-50")}><span className="mt-0.5 text-xs font-bold text-slate-400">{completed.includes(lesson.id)?"✓":lessonIndex+1}</span><span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-slate-800">{lesson.title}</span><span className="mt-1 block text-xs text-slate-500">{lesson.duration_minutes} min {lesson.is_preview?"· Preview":""}</span></span></button>)}</div></div>)}</div>{!isEnrolled && Number(course.price)===0 && <button type="button" disabled={busy} onClick={enrolFree} className="mt-5 w-full rounded-xl bg-teal-700 px-4 py-3 text-sm font-bold text-white disabled:opacity-50">Enrol and unlock all lessons</button>}</aside>
+          <aside className="rounded-2xl border border-slate-200 bg-white p-5"><h2 className="font-extrabold text-slate-900">Course curriculum</h2><p className="mt-1 text-xs text-slate-500">{sections.length} sections · {lessons.length} lessons currently available to you</p><div className="mt-5 space-y-5">{sections.map((section,index)=><div key={section.id}><p className="text-xs font-bold uppercase tracking-wider text-teal-700">Section {index+1}</p><h3 className="mt-1 text-sm font-extrabold text-slate-800">{section.title}</h3><div className="mt-2 space-y-1">{section.lessons.map((lesson,lessonIndex)=><button key={lesson.id} type="button" onClick={()=>setSelectedLessonId(lesson.id)} className={"flex w-full items-start gap-3 rounded-lg p-3 text-left "+(selectedLesson?.id===lesson.id?"bg-teal-50":"hover:bg-slate-50")}><span className="mt-0.5 text-xs font-bold text-slate-400">{completed.includes(lesson.id)?"✓":lessonIndex+1}</span><span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-slate-800">{lesson.title}</span><span className="mt-1 block text-xs text-slate-500">{lesson.duration_minutes} min {lesson.is_preview?"· Preview":""}</span></span></button>)}</div></div>)}</div>{!isEnrolled && courseReady && Number(course.price)===0 && <button type="button" disabled={busy} onClick={enrolFree} className="mt-5 w-full rounded-xl bg-teal-700 px-4 py-3 text-sm font-bold text-white disabled:opacity-50">Enrol and unlock all lessons</button>}</aside>
         </section>
       </>}
     </div>
