@@ -1017,3 +1017,11 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 - **Deployment:** no Business application or production database change deployed.
 
 **Next action:** complete the remaining safe role-based acceptance plan for Work, Vendor and Business using separate test identities. Do not create test opportunities, memberships, transactions, customer enquiries or connections in production merely to simulate acceptance.
+
+
+### Work milestone retry PR CI completion — 2026-12-10
+
+- PR #56 head `b4dcafa7476e105ef72c1867ad516e99b2bfeb4a` completed CI run `48617435356` successfully.
+- Dependency installation, automated tests, TypeScript checking and production build all passed.
+- PR #56 remains open and draft; no merge or deployment occurred.
+- The retry-window unit tests passed. The actual concurrent database compare-and-set behavior still needs a disposable Work schema integration test and is not yet marked end-to-end verified.
