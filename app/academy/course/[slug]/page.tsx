@@ -26,6 +26,7 @@ export default function AcademyCoursePage() {
   const params = useParams<{ slug: string }>();
   const slug = params.slug;
   const [course, setCourse] = useState<Course | null>(null);
+  const [courseHasLessons, setCourseHasLessons] = useState(false);
   const [sections, setSections] = useState<Section[]>([]);
   const [enrollment, setEnrollment] = useState<Enrollment | null>(null);
   const [completed, setCompleted] = useState<string[]>([]);
@@ -42,7 +43,7 @@ export default function AcademyCoursePage() {
   const [notice, setNotice] = useState("");
 
   const lessons = useMemo(() => sections.flatMap(section => section.lessons), [sections]);
-  const courseReady = isAcademyCourseReadyForEnrollment(lessons.length);
+  const courseReady = courseHasLessons;
   const selectedLesson = lessons.find(lesson => lesson.id === selectedLessonId) ?? lessons[0] ?? null;
   const isEnrolled = enrollment?.status === "active";
   const completedCount = completed.length;
@@ -62,6 +63,15 @@ export default function AcademyCoursePage() {
     }
     const currentCourse = courseData as Course;
     setCourse(currentCourse);
+
+    const { data: hasLessons, error: readinessError } = await supabase.rpc(
+      "academy_course_has_lessons", { p_course_id: currentCourse.id }
+    );
+    if (readinessError) {
+      setError("We couldn't verify this course curriculum. Please try again.");
+      setLoading(false); return;
+    }
+    setCourseHasLessons(hasLessons === true);
 
     let currentEnrollment: Enrollment | null = null;
     if (user) {
