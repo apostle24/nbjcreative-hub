@@ -581,3 +581,85 @@ These counts confirm records exist, not that the user journey has been completed
 **Next audit area:** continue the agreed cross-module review with NBJ Academy's existing payment, learning and instructor finance connections. Do not rebuild NBJ Work, Marketplace checkout or Academy learning foundations based on this audit.
 
 **Deployment note:** this register update is documentation only. The preceding documentation commit `c50fb006772aefc020b0ddd2865ff9983b5f57b0` was confirmed live on Render on 2026-12-10. No new deployment was triggered by this audit entry until this register commit is pushed.
+
+
+## NBJ Academy commercial and instructor-finance audit — 2026-12-10
+
+**Audit scope:** preserve the existing Academy learning module; inspect paid-course checkout, Paystack callback/webhook fulfilment, enrolment activation, instructor revenue reporting, earnings reconciliation, payout requests, admin payout decisions, notifications and related RLS/grants.
+
+**Change boundary:** read-only source and live-database review. No application code, database rows, migrations, RLS policies, grants, course content, payment settings or user records were changed or created.
+
+### Existing Academy learning module — preserved
+
+The existing course, curriculum, lesson-progress, quiz, certificate and notification structures remain present. The user previously confirmed the Academy learning experience was finalized and working; this audit did not reopen or rebuild its lesson/certificate UI.
+
+Live snapshot:
+- 2 published courses.
+- 1 active enrolment, attached to the free course `Build Websites and Apps with AI — Beginner to Practical Developer` (GHS 0.00).
+- 1 certificate.
+- 1 lesson-progress row.
+- 3 Academy notifications, all unread at the earlier 2026-12-10 notification snapshot.
+
+The other published course, `Web dev`, is priced at USD 66.75 and currently has no enrolment.
+
+### Commercial and finance workflow — source verified
+
+- Paid-course checkout requires a signed-in student and email, loads only a published course, validates price/currency, prevents duplicate active/completed enrolment and creates a pending Academy payment transaction before initializing Paystack.
+- Checkout metadata binds the reference, student and course. The return verification route requires the signed-in student, independently verifies the transaction with Paystack, checks the reference/student/course against the pending Academy transaction and calls `fulfill_academy_course_payment`.
+- The Paystack webhook validates the signature, re-verifies the transaction with Paystack and calls the same Academy fulfilment RPC for Academy course payments.
+- The fulfilment RPC locks the pending transaction, checks exact amount and currency, binds the reference to the first verified Paystack transaction, checks the course remains published, and activates the student's enrolment idempotently.
+- An after-update trigger creates an instructor earning only when an Academy payment transaction first transitions to `paid`; duplicate earning creation is prevented by the payment-transaction uniqueness constraint.
+- Instructor revenue page reads only the instructor's own courses and payment records; the earnings/payout page reads the instructor's own earnings and payout requests.
+- Admin Academy finance endpoints require platform-admin authorization. Earnings reconciliation locks the earning row, only accepts `pending_review`, validates the platform fee is below gross, calculates the instructor share, marks it available and writes an audit entry.
+- Instructor payout RPC requires `auth.uid()`, validates destination details, locks available earning rows, reserves the available balance into a payout request and marks those earnings requested.
+- Admin payout RPC locks the request and permits approval/rejection only from pending, and paid only from approved. Rejection releases reserved earnings; marking paid updates the reserved earnings and writes an audit entry. The admin API also requires explicit confirmation that the external transfer has already occurred before accepting `paid`.
+- Actual bank/Mobile Money transfers are not integrated; payout settlement remains a manual external finance operation.
+
+### Currency compatibility finding
+
+The shared Paystack currency helper maps Ghana (`GH`) to GHS only; USD is supported in the helper for selected other merchant countries, not for GH. Therefore, if the live Paystack merchant country is GH, the published USD 66.75 `Web dev` course will be rejected by the checkout initializer with `UNSUPPORTED_PAYMENT_CURRENCY`. This is a known compatibility limitation, not evidence that the existing GHS Marketplace Paystack checkout is broken. No currency/provider settings were changed. A global currency/payment strategy needs a separate approved decision before implementation.
+
+### Live database snapshot — 2026-12-10
+
+| Academy record | Count |
+|---|---:|
+| Published courses | 2 |
+| Enrolments | 1 active |
+| Certificates | 1 |
+| Lesson progress | 1 |
+| Payment transactions | 0 |
+| Instructor earnings | 0 |
+| Instructor payout requests | 0 |
+| Finance audit entries | 0 |
+| Quiz attempts | 0 |
+| Academy notifications | 3 |
+
+The one active enrolment belongs to the free GHS 0.00 course; the USD 66.75 course has no enrolment. Thus zero payment transactions and zero instructor earnings are consistent with the current observed enrolment data. They do not establish that paid checkout is broken, nor do they prove a successful paid checkout. No paid Academy transaction or payout journey was available to validate end-to-end from the live data.
+
+### Access-control observations
+
+- RLS is enabled on all inspected `academy_*` tables.
+- Student enrolments and lesson progress are scoped to the signed-in student; instructor course, review, payment, earnings and payout reads are scoped to course/instructor ownership; certificate reads are scoped to student or course instructor.
+- `academy_finance_audit_log` has RLS enabled and no policies; no direct anon/authenticated table grants were found for it. The finance API uses the server-side admin client after platform-admin authorization.
+- `academy_payment_transactions` has RLS enabled and only student/instructor SELECT policies. The table also has broad table-level anon/authenticated privileges including INSERT/UPDATE/DELETE, but no corresponding RLS write policies were found. Current RLS therefore denies those direct writes; this is a least-privilege grant-hardening item, not evidence of a successful unauthorized write. Do not change grants without a narrow reviewed migration and regression check.
+- Academy notification updates remain subject to the previously documented cross-cutting notification-column grant review: the intended action is marking one's own notification read, not editing its content or recipient. This remains recorded in the Notifications and Support audit; no policy/grant was changed here.
+
+### Verification classification
+
+- **Source/code verified:** checkout initialization, Paystack callback verification, webhook verification, enrolment fulfilment RPC, earning trigger, instructor revenue/payout pages, admin reconciliation and payout routes/functions.
+- **Database verified:** live records, RLS enablement/policies, direct grants and function definitions described above.
+- **Owner-confirmed working:** Academy learning/course/certificate experience was previously confirmed by the owner; no new live paid-purchase test was performed in this audit.
+- **Not yet proven end-to-end:** paid course purchase from a separate student account; Paystack callback and webhook reconciliation; paid transaction to instructor earning; fee reconciliation; instructor payout request; admin approval and manually completed external transfer.
+- No production test charge, enrolment, payout or audit record was created.
+
+### Outstanding acceptance and next steps
+
+1. Decide and document the supported global course-currency/payment strategy before changing the current merchant-country currency rules. Do not silently enable another gateway or alter the existing Paystack Marketplace configuration.
+2. After approval, run a controlled low-value paid Academy test with a supported currency and separate student account; verify callback/webhook idempotency and course access.
+3. Verify the paid transaction creates one instructor earning, reconcile the platform fee, request a payout, and test admin approval/rejection. Mark paid only after the real external transfer.
+4. Review and, if approved, narrow direct table grants on `academy_payment_transactions` while preserving the existing RLS read paths.
+5. Resolve the already-recorded notification update-column privilege hardening as a shared platform change, not an Academy-only workaround.
+
+**Conclusion:** the Academy learning foundation remains intact. Its paid-course and instructor-finance architecture is implemented in source, but the current live data contains no paid Academy transactions or earnings, so the commercial finance journey remains unproven by production records. No rebuild or production change is justified by this audit alone.
+
+**Next audit area:** continue with the shared platform admin/financial operations and production-readiness review, keeping the existing Marketplace Paystack checkout and Academy learning module intact.
