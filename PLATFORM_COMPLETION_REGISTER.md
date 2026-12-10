@@ -1152,3 +1152,8 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 2. Provision an isolated authenticated app session to verify the POST endpoint and My Orders button end to end.
 3. Test unpaid and not-delivered rejection paths in validation.
 4. Keep production unchanged until explicit rollout approval.
+
+**Additional negative-case validation — 2026-12-10**
+- In a transaction against the validation fixture, temporarily changed the delivered physical item to shipped and verified the RPC rejected confirmation; restored the fixture to delivered.
+- Temporarily changed the same order to pending and verified the RPC rejected confirmation; restored the fixture to paid.
+- Both negative tests passed and all fixture state was restored. No production data was touched.
