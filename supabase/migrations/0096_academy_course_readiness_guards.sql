@@ -31,7 +31,7 @@ language sql
 stable
 security definer
 set search_path = ''
-as $
+as $$
   select c.id,
     exists (
       select 1
@@ -42,7 +42,7 @@ as $
   from public.academy_courses c
   where c.id = any(coalesce(p_course_ids, '{}'::uuid[]))
     and c.status = 'published';
-$;
+$$;
 
 revoke all on function public.get_published_academy_course_readiness(uuid[]) from public;
 revoke all on function public.get_published_academy_course_readiness(uuid[]) from anon;
