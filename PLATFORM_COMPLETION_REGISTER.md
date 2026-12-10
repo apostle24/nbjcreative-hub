@@ -490,3 +490,36 @@ For every subsequent NBJCreative Hub review or approved correction, append the d
 - Send a connection request between two separate workspaces; confirm incoming notification, accept/decline permissions and sender notification.
 - No test opportunities, responses or connection records were created during this audit.
 
+
+
+### Shared notifications and customer-support audit — 2026-12-10
+
+**Scope reviewed:** customer/vendor/Academy notification inbox, notification creation triggers, mark-read access, support request submission, customer/admin ticket views, two-way support replies, live RLS/grants, and Render service environment-variable names. This was a read-only source/database/configuration review. No application code, database records, migrations, user messages, notification read states, or environment variables were changed.
+
+**In-app notifications — implemented**
+- `/account/notifications` combines three existing sources: `customer_notifications` (Marketplace and NBJ Work), `academy_notifications` (Academy), and `vendor_notifications` (Vendor Centre). It provides all/unread/read filters, per-item mark-read, mark-all-read and refresh.
+- Live database contains 5 customer notifications, 3 Academy notifications and 7 vendor notifications. All 15 currently have `read_at IS NULL`. These are existing live records; this audit did not create or mark any as read.
+- Live RLS policies scope customer notifications to the recipient, Academy notifications to the recipient, and vendor notifications to the owner of the vendor profile. Insert/delete are not exposed to ordinary users for customer/Academy notifications; event creation is handled by server/database workflows.
+- Existing source triggers cover Marketplace paid orders, download readiness and review moderation; Academy enrolment, course completion, quiz result, certificate, review and payment; vendor paid-order activity; NBJ Work application, engagement and messaging events; and NBJ Business opportunity/connection events. The live database contains the expected event triggers checked in this review.
+
+**Notification permission hardening finding — requires correction review**
+- The live database reports table-level UPDATE privilege for `authenticated` on all three notification tables. A direct privilege check confirms an authenticated user can UPDATE not only `read_at`, but also notification content fields such as `title` and the ownership column (customer_id / recipient_id / vendor_id).
+- Existing RLS WITH CHECK conditions still bind each updated row to the same signed-in recipient/vendor owner, so this is not evidence that one user can edit another user's notification. However, users can alter the content and action link of their own notification records. The original customer and Academy migration intent was to grant only `read_at` updates, so the live table-level grants are broader than intended. This is a confirmed data-integrity hardening issue, not a demonstrated cross-account disclosure.
+- No grant or policy was changed during this audit. Before correcting, inspect default privileges and all grants, then use a narrowly scoped migration and verify the effective privileges after deployment. Preserve recipient-scoped SELECT and read_at-only updates.
+
+**Customer support — implemented**
+- Signed-in customers can submit support tickets with subject and message; tickets are stored against their authenticated customer ID.
+- Customers can list/search/filter their own tickets and continue two-way conversations. Admin support inbox lists tickets, filters by status, supports replies and status transitions (open, in progress, closed).
+- Live RLS restricts customer ticket reads to their own records, admin ticket management to the platform admin, and support replies to the ticket owner/admin. Customer replies are blocked for closed tickets; administrators can still respond.
+- A database trigger updates the ticket's `updated_at` timestamp after each reply.
+- Fresh live data: 1 support ticket (status open) and 1 support reply. Record presence does not by itself prove the full customer/admin journey; no reply or ticket was created or changed during this audit.
+
+**Support alerting gap — not yet implemented/verified**
+- The current support submission and reply component writes directly to `support_messages` and `support_replies`. The live database has no support-specific notification trigger on either table, and the reviewed support UI has no email-send action. Consequently the current support workflow has no confirmed automatic in-app or email alert to the customer/admin when a ticket or reply arrives; the admin inbox relies on opening/refreshing the page.
+- The Render service-level environment variable list currently contains no `RESEND_API_KEY` or `RESEND_FROM_EMAIL`. Existing Resend code is limited to Business enquiries and existing-account team invitations, and those paths explicitly skip or report failed delivery when the provider is not configured. Supabase Auth invitation/confirmation email is a separate configuration path and was not verified by this Render variable check.
+- No claim is made that SMS, push notifications or universal email delivery are active.
+
+**Deployment and acceptance**
+- The previous Business audit documentation deployment (commit `4933ab4`) was confirmed live before this review.
+- No product changes were made. The notification UPDATE grant hardening and support alerting are documented as outstanding review items, not silently applied.
+- Future acceptance should verify recipient A cannot read or alter recipient B's notifications; recipients can mark only their own notification read; a support ticket and reply produce appropriate in-app/email alerts once an approved delivery design/provider is configured; customer/admin can exchange replies and close/reopen only permitted ticket states.
