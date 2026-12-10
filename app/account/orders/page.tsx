@@ -22,7 +22,7 @@ type OrderItem = {
   service_deliverables?: { id: string; file_name: string; content_type: string | null; size_bytes: number; created_at: string }[];
 };
 type Order = {
-  id: string; reference: string; amount: number | string; currency: string; payment_status: string;
+  id: string; reference: string; amount: number | string; currency: string; payment_status: string; provider: string;
   fulfillment_status: string; paid_at: string | null; created_at: string; items: OrderItem[];
 };
 type Refund = { id: string; order_id: string; refund_reference: string; amount: number|string; currency: string; reason: string; status: string; admin_note: string|null; requested_at: string; processed_at: string|null };
@@ -177,7 +177,7 @@ export default function OrderHistoryPage() {
                 {refunds.find(refund => refund.order_id === order.id) ? (() => {
                   const refund = refunds.find(item => item.order_id === order.id)!;
                   return <div><p className="text-sm font-bold text-ink">Refund request: <span className="capitalize">{refund.status.replaceAll("_", " ")}</span></p><p className="mt-1 text-xs text-slate-500">Reference {refund.refund_reference} · {refund.reason}</p>{refund.admin_note && <p className="mt-2 text-xs text-slate-600">Administrator note: {refund.admin_note}</p>}</div>;
-                })() : <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-sm font-bold text-ink">Need a refund?</p><p className="mt-1 text-xs text-slate-500">Submit a full-order refund request for administrator review.</p></div><button onClick={async () => {
+                })() : <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-sm font-bold text-ink">Need a refund?</p><p className="mt-1 text-xs text-slate-500">Submit a full-order refund request for administrator review.</p></div>{order.provider === "paystack" ? <button onClick={async () => {
                   const reason = window.prompt("Why are you requesting a refund? (3–80 characters)");
                   if (!reason || reason.trim().length < 3) return;
                   setRefundBusy(order.id); setError("");
@@ -191,7 +191,7 @@ export default function OrderHistoryPage() {
                       : "Your refund request has been submitted for administrator review.");
                   } catch (e) { setError(e instanceof Error ? e.message : "Could not submit refund request."); }
                   finally { setRefundBusy(null); }
-                }} disabled={refundBusy === order.id} className="rounded-full border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-700 disabled:opacity-50">{refundBusy === order.id ? "Submitting..." : "Request full refund"}</button></div>}
+                }} disabled={refundBusy === order.id} className="rounded-full border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-700 disabled:opacity-50">{refundBusy === order.id ? "Submitting..." : "Request full refund"}</button> : <p className="max-w-xl text-xs leading-5 text-slate-600">Refund requests for this payment provider are handled by our support team. Please contact support with order reference {order.reference}; automated refunds for this provider are not enabled yet.</p>}</div>}
               </div>}
               <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
                 <p className="text-sm text-slate-600">{order.items.length} {order.items.length === 1 ? "product" : "products"} in this order</p>
