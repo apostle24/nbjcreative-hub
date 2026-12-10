@@ -1,5 +1,28 @@
 -- Add provider-aware Marketplace order creation and idempotent payment fulfillment.
 -- The existing Paystack functions remain unchanged for backward compatibility.
+-- One pending hosted checkout per order prevents accidental duplicate payment sessions.
+create table if not exists public.marketplace_payment_attempts (
+  id uuid primary key default gen_random_uuid(),
+  order_id uuid not null references public.orders(id) on delete restrict,
+  provider text not null check (provider in ('flutterwave')),
+  tx_ref text not null unique,
+  amount numeric(12,2) not null check (amount > 0),
+  currency char(3) not null,
+  checkout_url text,
+  status text not null default 'pending' check (status in ('pending','paid','failed')),
+  transaction_id text unique,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create unique index if not exists marketplace_payment_attempts_one_pending_per_order
+  on public.marketplace_payment_attempts(order_id, provider)
+  where status = 'pending';
+create index if not exists marketplace_payment_attempts_order_created_idx
+  on public.marketplace_payment_attempts(order_id, created_at desc);
+alter table public.marketplace_payment_attempts enable row level security;
+revoke all on public.marketplace_payment_attempts from public, anon, authenticated;
+grant select, insert, update on public.marketplace_payment_attempts to service_role;
+
 create or replace function public.create_pending_order_with_provider(
   p_items jsonb,
   p_shipping jsonb default '{}'::jsonb,
@@ -85,6 +108,14 @@ begin
   end if;
 
   v_already_paid := v_order.payment_status = 'paid';
+  if v_already_paid and not exists (
+    select 1 from public.payment_events pe
+    where pe.provider = v_provider
+      and pe.reference = trim(p_order_reference)
+      and pe.safe_metadata->>'transaction_id' = trim(p_transaction_id)
+  ) then
+    raise exception 'This order has already been paid with a different transaction. Manual payment review is required.';
+  end if;
   if v_order.payment_status = 'refunded' then raise exception 'This order has been refunded.'; end if;
   if v_order.payment_status = 'failed' then raise exception 'This order is no longer payable.'; end if;
 
