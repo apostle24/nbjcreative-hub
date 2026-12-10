@@ -1144,14 +1144,13 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 **Not yet verified**
 - CI/typecheck/build for this feature branch.
 - Authenticated HTTP endpoint and browser/UI interaction; validation identities are SQL-only and cannot sign in.
-- Explicit negative-case tests for unpaid and not-yet-delivered physical items remain to be run.
+- Negative-case tests for unpaid and not-yet-delivered physical items were subsequently completed successfully; see the additional validation note below.
 - Production migration and release have not been approved or performed.
 
 **Next**
-1. Run CI and review the draft PR.
+1. Complete CI and review the draft PR.
 2. Provision an isolated authenticated app session to verify the POST endpoint and My Orders button end to end.
-3. Test unpaid and not-delivered rejection paths in validation.
-4. Keep production unchanged until explicit rollout approval.
+3. Keep production unchanged until explicit rollout approval.
 
 **Additional negative-case validation — 2026-12-10**
 - In a transaction against the validation fixture, temporarily changed the delivered physical item to shipped and verified the RPC rejected confirmation; restored the fixture to delivered.
