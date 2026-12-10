@@ -426,3 +426,37 @@ This entry is appended to preserve the historical record above while correcting 
 ### Record-keeping and change-control commitment
 
 For every subsequent NBJCreative Hub review or approved correction, append the date, exact scope, findings, action taken (or explicitly “no change”), verification evidence, commit/migration/deployment identifiers where applicable, owner test result, and remaining work to this register. Keep historical entries; add dated corrections rather than silently rewriting history. Do not rebuild owner-confirmed working modules. Do not change payment providers, production data, migrations, roles or deployment settings without explicit approval.
+
+
+### Continuing Vendor Centre audit — 2026-12-10
+
+**Scope reviewed:** seller order listing and fulfilment, online-service deliverables, payout destination handling, vendor earnings calculation, payout request reservation, and administrator payout decisions. Reviewed current main-branch source and fresh live Supabase definitions/data. No application code, database rows, migrations, payment configuration or production settings were changed.
+
+**Implemented and source/live verified**
+- The live `get_vendor_orders()` function returns only order items whose purchase-time `order_items.vendor_id` belongs to the signed-in approved vendor. It uses the seller snapshot, not the current product owner.
+- Physical fulfilment RPC checks signed-in approved seller ownership, paid order status and physical item type; it prevents backwards status transitions and requires a tracking number or link before marking shipped. Mixed physical/service order status is recalculated.
+- Online-service fulfilment checks seller ownership, paid status and allowed state transitions. Sellers can start/resume work, upload delivery files and submit work with a delivery note. Customer acceptance/revision is handled separately in the existing database workflow.
+- Service deliverables use the private `service-deliverables` bucket. Upload route checks seller ownership, paid order, in-progress service state, allowed filename extension/MIME pairing, 50 MB per-file limit and 10 files per order item. Customer download route checks signed-in customer ownership and paid order, then issues a 60-second signed URL.
+- Vendor payout destination GET/PUT routes authenticate the user, require an approved vendor, use the server-side admin client, and return only a masked destination reference. The payout-method table has RLS enabled and no direct anon/authenticated table privileges; reads/writes are through the protected server route.
+- Live `get_vendor_earnings()` and `request_vendor_payout()` both use purchase-time `order_items.vendor_id`. The request function locks the vendor profile row, checks approved status, requires a saved destination with matching currency, checks available paid-sales balance, reserves pending/approved/paid requests, and snapshots payout destination details at request time.
+- The admin payout PATCH route requires platform-admin authorization, requires explicit confirmation that an external transfer has already happened before marking paid, and updates with both request ID and the previously-read status in the WHERE condition. This compare-and-set condition prevents a stale concurrent decision from silently overwriting a newer status.
+- Vendor payout requests are manual review records. The platform does not automatically transfer money to a bank or mobile-money wallet.
+
+**Fresh live data observed**
+- 0 vendor payout methods; 0 vendor payout requests.
+- 11 order items have a purchase-time vendor attribution; 2 vendor-attributed items belong to paid orders.
+- These are record counts only. They do not prove a seller has successfully fulfilled an order or received a payout.
+- No seller destination was created, no payout was requested, and no external transfer was attempted.
+
+**Correction to older register wording**
+- Earlier historical text says the Marketplace admin payout PATCH route lacked a prior-status condition and could race. Current source inspection shows the update includes `.eq("id", id).eq("status", current.status)` before returning the saved status. The earlier race warning is stale for the current source snapshot and must not be treated as a confirmed open defect.
+- Earlier historical text says Marketplace payout status changes need atomic concurrency protection. The current route has a conditional compare-and-set update; a separate locked database function is not currently required solely to prevent stale status overwrites. Retain the manual-transfer confirmation and continue testing the administrator workflow.
+- Older register snapshots of vendor payout methods/requests are superseded by this fresh check: both remain at zero.
+
+**Still requires controlled acceptance**
+- A vendor owner must save their own valid payout destination and, if they choose, request a small payout against actual available earnings. An administrator must verify an actual external transfer before recording the request as paid. Do not create destination details or initiate a transfer on the owner's behalf.
+- Test a real seller physical order through shipment and customer delivery confirmation.
+- Test an online-service order through start, private file upload, submission, customer download, acceptance or revision, and final completion.
+- Review upload MIME/magic-byte validation and concurrent upload limits as hardening items; this source review did not perform adversarial file testing.
+- No user-facing journey was exercised as part of this source/database audit. No code or database correction was required or applied.
+
