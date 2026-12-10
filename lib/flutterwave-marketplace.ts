@@ -30,6 +30,12 @@ export async function verifyAndFulfillFlutterwaveMarketplacePayment(
     .select("id,order_id,tx_ref,amount,currency,status,transaction_id")
     .eq("tx_ref", verifiedTxRef).maybeSingle();
   if (attemptError || !attempt) return { ok: false, status: 404, error: "This Flutterwave checkout reference was not found." };
+  if (attempt.status === "pending" && ["failed", "cancelled"].includes(String(payment.status).toLowerCase())) {
+    await admin.from("marketplace_payment_attempts")
+      .update({ status: "failed", transaction_id: transactionId, updated_at: new Date().toISOString() })
+      .eq("id", attempt.id).eq("status", "pending");
+    return { ok: false, status: 409, error: "Flutterwave reports that this payment attempt did not complete. You can start a new checkout." };
+  }
   if (attempt.status === "paid" && attempt.transaction_id === transactionId) {
     const { data: paidOrder } = await admin.from("orders").select("reference,customer_id")
       .eq("id", attempt.order_id).maybeSingle();
