@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 
 type Balance = { currency: string; gross_sales: number | string; reserved_amount: number | string; available_balance: number | string };
 type Request = { id: string; amount: number | string; currency: string; status: "pending"|"approved"|"rejected"|"paid"; vendor_note: string|null; admin_note: string|null; requested_at: string; reviewed_at: string|null; paid_at: string|null };
+type PayoutMethod = { method_type: "bank"|"mobile_money"; currency: string; provider_name: string; account_name: string; destination_masked: string };
 
 const money = (amount: number, currency: string) => {
   try { return new Intl.NumberFormat(undefined, { style: "currency", currency }).format(amount); }
@@ -15,6 +16,7 @@ const money = (amount: number, currency: string) => {
 export default function VendorPayoutsPage() {
   const [balances, setBalances] = useState<Balance[]>([]);
   const [requests, setRequests] = useState<Request[]>([]);
+  const [payoutMethod, setPayoutMethod] = useState<PayoutMethod | null>(null);
   const [currency, setCurrency] = useState("");
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
@@ -31,16 +33,20 @@ export default function VendorPayoutsPage() {
       .select("id,status").eq("owner_id", user.id).maybeSingle();
     if (vendorError) throw vendorError;
     if (!vendor || vendor.status !== "approved") throw new Error("An approved vendor account is required to view earnings.");
-    const [balanceResult, requestResult] = await Promise.all([
+    const [balanceResult, requestResult, methodResponse] = await Promise.all([
       supabase.rpc("get_vendor_earnings"),
       supabase.from("vendor_payout_requests").select("id,amount,currency,status,vendor_note,admin_note,requested_at,reviewed_at,paid_at")
-        .eq("vendor_id", vendor.id).order("requested_at", { ascending: false }).limit(100)
+        .eq("vendor_id", vendor.id).order("requested_at", { ascending: false }).limit(100),
+      fetch("/api/vendor/payout-details", { cache: "no-store", credentials: "same-origin" })
     ]);
     if (balanceResult.error) throw balanceResult.error;
     if (requestResult.error) throw requestResult.error;
+    const methodResult = await methodResponse.json();
+    if (!methodResponse.ok) throw new Error(methodResult.error || "Could not check your payout destination.");
     const nextBalances = (balanceResult.data ?? []) as Balance[];
     setBalances(nextBalances);
     setRequests((requestResult.data ?? []) as Request[]);
+    setPayoutMethod(methodResult.method ?? null);
     setCurrency(current => current || nextBalances[0]?.currency || "");
   }, []);
 
@@ -52,9 +58,12 @@ export default function VendorPayoutsPage() {
   }, [load]);
 
   const selected = useMemo(() => balances.find(b => b.currency === currency), [balances, currency]);
+  const payoutCurrencyMatches = Boolean(payoutMethod && selected && payoutMethod.currency.toUpperCase() === currency.toUpperCase());
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setSaving(true); setError(""); setNotice("");
+    if (!payoutMethod) { setError("Add your payout destination before requesting a payout."); setSaving(false); return; }
+    if (!payoutCurrencyMatches) { setError("Your saved payout destination currency must match the currency you are requesting."); setSaving(false); return; }
     const value = Number(amount);
     if (!currency || !Number.isFinite(value) || value <= 0 || Math.round(value * 100) !== value * 100) {
       setError("Enter a valid amount with no more than two decimal places."); setSaving(false); return;
@@ -84,12 +93,14 @@ export default function VendorPayoutsPage() {
         </section>
         <section className="mt-7 rounded-2xl border border-slate-200 bg-white p-6 md:p-8">
           <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-xl font-bold text-slate-900">Request a payout</h2><p className="mt-1 text-sm text-slate-500">Add or update where your payout should be sent.</p></div><Link href="/vendor/payout-details" className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-bold text-teal-800 hover:border-teal-600">Manage payout details →</Link></div><p className="mt-1 text-sm text-slate-500">Requests are reviewed by the platform administrator. A request does not transfer money.</p>
+          {!payoutMethod ? <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"><p className="font-bold">Payout destination not set up</p><p className="mt-1">Add your bank account or mobile-money destination before requesting a payout.</p><Link href="/vendor/payout-details" className="mt-3 inline-flex font-bold underline">Add payout details</Link></div> :
+            <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm"><p className="font-bold text-slate-800">Saved payout destination</p><p className="mt-1 text-slate-600">{payoutMethod.method_type === "bank" ? "Bank account" : "Mobile money"} · {payoutMethod.provider_name}</p><p className="text-slate-600">{payoutMethod.account_name} · {payoutMethod.destination_masked}</p><p className="text-xs text-slate-500">Receives {payoutMethod.currency}</p>{selected && !payoutCurrencyMatches && <p className="mt-2 font-semibold text-amber-800">Your selected earnings currency is {currency}. Update payout details to match before requesting this balance.</p>}</div>}
           <form onSubmit={submit} className="mt-5 grid gap-4 md:grid-cols-2">
             <label className="text-sm font-semibold text-slate-700">Currency<select required value={currency} onChange={e=>setCurrency(e.target.value)} className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3">{balances.map(b=><option key={b.currency} value={b.currency}>{b.currency} — available {money(Number(b.available_balance),b.currency)}</option>)}</select></label>
             <label className="text-sm font-semibold text-slate-700">Amount<input required type="number" min="0.01" step="0.01" max={selected ? Number(selected.available_balance) : undefined} value={amount} onChange={e=>setAmount(e.target.value)} className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3" placeholder="0.00"/></label>
             <label className="text-sm font-semibold text-slate-700 md:col-span-2">Note for administrator (optional)<textarea maxLength={500} rows={3} value={note} onChange={e=>setNote(e.target.value)} className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3" placeholder="Any details about this payout request."/></label>
             {notice && <p role="status" className="rounded-xl bg-teal-50 p-3 text-sm text-teal-800 md:col-span-2">{notice}</p>}
-            <button disabled={saving || !balances.length} className="rounded-xl bg-slate-900 px-6 py-3.5 text-sm font-bold text-white hover:bg-teal-700 disabled:opacity-50 md:col-span-2">{saving ? "Submitting..." : "Submit payout request"}</button>
+            <button disabled={saving || !balances.length || !payoutMethod || !payoutCurrencyMatches} className="rounded-xl bg-slate-900 px-6 py-3.5 text-sm font-bold text-white hover:bg-teal-700 disabled:opacity-50 md:col-span-2">{saving ? "Submitting..." : "Submit payout request"}</button>
           </form>
         </section>
         <section className="mt-7 overflow-hidden rounded-2xl border border-slate-200 bg-white">
