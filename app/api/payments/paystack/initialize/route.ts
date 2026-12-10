@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { getPaystackMerchantCountry, isPaystackCurrencySupported } from "@/lib/paystack-currency";
 
 export async function POST(request: Request) {
   try {
@@ -57,6 +58,13 @@ export async function POST(request: Request) {
 
     const amount = Math.round(Number(order.amount) * 100);
     const currency = String(order.currency).trim().toUpperCase();
+    const merchantCountry = getPaystackMerchantCountry();
+    if (!isPaystackCurrencySupported(currency, merchantCountry)) {
+      return NextResponse.json({
+        error: `${currency} checkout is not enabled for the current Paystack merchant market (${merchantCountry}). Please choose a product priced in a supported currency or try again when another payment option is available.`,
+        code: "UNSUPPORTED_PAYMENT_CURRENCY"
+      }, { status: 422 });
+    }
     if (!Number.isSafeInteger(amount) || amount < 1) return NextResponse.json({ error: "This order has an invalid payment amount." }, { status: 400 });
     const reference = order.reference + "-" + crypto.randomUUID().replace(/-/g, "").slice(0, 12);
     // Use the configured public site URL for gateway callbacks. On hosted

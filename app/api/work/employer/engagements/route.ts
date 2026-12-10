@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { getPaystackMerchantCountry, getPaystackSupportedCurrencies, isPaystackCurrencySupported } from "@/lib/paystack-currency";
 
 export const dynamic = "force-dynamic";
 
@@ -27,8 +28,14 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: false, error: "Invalid application reference." }, { status: 400 });
     if (title.length < 3 || title.length > 180 || scope.length < 20 || scope.length > 10000)
       return NextResponse.json({ ok: false, error: "Enter an engagement title and a scope of work (20–10,000 characters)." }, { status: 400 });
-    if (!["GHS","NGN","KES","ZAR","USD"].includes(currency) || !Number.isFinite(amount) || amount <= 0 || Math.round(amount * 100) !== amount * 100)
-      return NextResponse.json({ ok: false, error: "Choose a Paystack-supported currency and enter an amount with up to two decimal places." }, { status: 400 });
+    const merchantCountry = getPaystackMerchantCountry();
+    if (!isPaystackCurrencySupported(currency, merchantCountry) || !Number.isFinite(amount) || amount <= 0 || Math.round(amount * 100) !== amount * 100) {
+      const supported = getPaystackSupportedCurrencies(merchantCountry).join(", ") || "none";
+      return NextResponse.json({
+        ok: false,
+        error: `The current Paystack merchant market (${merchantCountry}) supports ${supported} only. Choose an enabled currency and enter an amount with up to two decimal places.`
+      }, { status: 400 });
+    }
     if (terms.length > 10000 || milestones.length < 1 || milestones.length > 20)
       return NextResponse.json({ ok: false, error: "Add between 1 and 20 milestones. Terms may not exceed 10,000 characters." }, { status: 400 });
     if (startDate && !/^\d{4}-\d{2}-\d{2}$/.test(startDate) || targetDate && !/^\d{4}-\d{2}-\d{2}$/.test(targetDate))

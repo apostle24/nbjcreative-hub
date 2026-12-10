@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { getPaystackMerchantCountry, isPaystackCurrencySupported } from "@/lib/paystack-currency";
 
 export async function POST(request: Request) {
   try {
@@ -27,6 +28,14 @@ export async function POST(request: Request) {
     const amountSubunits = Math.round(amount * 100);
     if (!Number.isFinite(amount) || amount <= 0 || !Number.isSafeInteger(amountSubunits) || !/^[A-Z]{3}$/.test(currency)) {
       return NextResponse.json({ error: "This course has an invalid price or currency. Please contact the instructor." }, { status: 400 });
+    }
+
+    const merchantCountry = getPaystackMerchantCountry();
+    if (!isPaystackCurrencySupported(currency, merchantCountry)) {
+      return NextResponse.json({
+        error: `${currency} course payments are not enabled for the current Paystack merchant market (${merchantCountry}). The course will be purchasable when a supported payment option is enabled.`,
+        code: "UNSUPPORTED_PAYMENT_CURRENCY"
+      }, { status: 422 });
     }
 
     const { data: existing } = await admin.from("academy_enrollments")

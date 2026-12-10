@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { getPaystackMerchantCountry, isPaystackCurrencySupported } from "@/lib/paystack-currency";
 
 export const dynamic = "force-dynamic";
 
@@ -42,6 +43,14 @@ export async function POST(request: Request) {
     const currency = String(engagement.currency).trim().toUpperCase();
     if (!Number.isSafeInteger(amount) || amount < 1 || !/^[A-Z]{3}$/.test(currency))
       return NextResponse.json({ error: "The stored milestone amount or currency is invalid." }, { status: 400 });
+
+    const merchantCountry = getPaystackMerchantCountry();
+    if (!isPaystackCurrencySupported(currency, merchantCountry)) {
+      return NextResponse.json({
+        error: `${currency} milestone payments are not enabled for the current Paystack merchant market (${merchantCountry}). The engagement needs a supported payment option before this milestone can be funded.`,
+        code: "UNSUPPORTED_PAYMENT_CURRENCY"
+      }, { status: 422 });
+    }
     const { data: employerUser, error: userError } = await admin.auth.admin.getUserById(auth.user.id);
     const email = employerUser?.user?.email;
     if (userError || !email) return NextResponse.json({ error: "Your account needs a valid email address for Paystack checkout." }, { status: 400 });

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { getPaystackMerchantCountry, isPaystackCurrencySupported } from "@/lib/paystack-currency";
 
 export async function POST(request: Request) {
   try {
@@ -25,6 +26,28 @@ export async function POST(request: Request) {
       !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 10
     )) {
       return NextResponse.json({ error: "One or more cart items are invalid." }, { status: 400 });
+    }
+
+    const productIds = [...new Set(items.map((item: { productId: string; quantity: number }) => item.productId))];
+    const { data: cartProducts, error: productLookupError } = await supabase
+      .from("products")
+      .select("id,currency")
+      .in("id", productIds);
+
+    if (productLookupError) {
+      return NextResponse.json({ error: "We couldn't validate the currency for your cart. Please try again." }, { status: 500 });
+    }
+
+    const merchantCountry = getPaystackMerchantCountry();
+    const unsupportedProduct = (cartProducts || []).find(product =>
+      !isPaystackCurrencySupported(product.currency, merchantCountry)
+    );
+    if (unsupportedProduct) {
+      const unsupportedCurrency = String(unsupportedProduct.currency || "unknown").toUpperCase();
+      return NextResponse.json({
+        error: `${unsupportedCurrency} checkout is not enabled for the current Paystack merchant market (${merchantCountry}). Please choose a product priced in a supported currency or try again when another payment option is available.`,
+        code: "UNSUPPORTED_PAYMENT_CURRENCY"
+      }, { status: 422 });
     }
 
     const shipping = body?.shipping && typeof body.shipping === "object" ? body.shipping : {};
