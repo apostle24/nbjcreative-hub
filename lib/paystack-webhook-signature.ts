@@ -27,7 +27,7 @@ function validSigningSecretSignature(
     const value = part.slice(separator + 1).trim();
 
     if (key === "t") {
-      if (timestamp !== null || !/^\\d+$/.test(value)) return false;
+      if (timestamp !== null || !/^\d+$/.test(value)) return false;
       timestamp = Number(value);
     } else if (key === "v1") {
       const colon = value.indexOf(":");
