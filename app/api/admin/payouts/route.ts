@@ -50,7 +50,7 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: "Confirm that the transfer has already been completed outside NBJCreative Hub." }, { status: 400 });
     }
     const { data: current, error: readError } = await auth.admin!.from("vendor_payout_requests")
-      .select("id,status").eq("id", id).maybeSingle();
+      .select("id,status,admin_note").eq("id", id).maybeSingle();
     if (readError) return NextResponse.json({ error: "Could not read payout request." }, { status: 500 });
     if (!current) return NextResponse.json({ error: "Payout request not found." }, { status: 404 });
     if (current.status === "rejected" || current.status === "paid") {
@@ -63,7 +63,7 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: "Only pending payout requests can be approved or rejected." }, { status: 409 });
     }
     const now = new Date().toISOString();
-    const update: Record<string, unknown> = { status, admin_note: adminNote || null, reviewed_at: now };
+    const update: Record<string, unknown> = { status, admin_note: adminNote || current.admin_note || null, reviewed_at: now };
     if (status === "paid") { update.paid_at = now; update.paid_by = auth.userId; }
     else update.reviewed_by = auth.userId;
     const { data: saved, error: updateError } = await auth.admin!.from("vendor_payout_requests")
