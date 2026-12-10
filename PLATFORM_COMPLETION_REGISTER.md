@@ -880,3 +880,60 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 - Dependency installation, automated tests, TypeScript checking and production build all completed successfully.
 - This closes the CI-pending item above. It does not change the remaining database concurrency, full-schema, authenticated browser acceptance or production rollout gates.
 - PR #55 remains draft, unmerged and undeployed; its migration remains applied only in the separate validation project.
+
+
+## NBJ Work integration review and milestone retry correction — 2026-12-10
+
+**Review scope**
+- Read-only review of the live Work schema, status counts, RLS policies, storage policies, constraints, key lifecycle RPC definitions and application routes for employer application review, candidate offer response, engagement creation, milestone payment, Paystack verification/webhook, milestone submission/review, messaging and freelancer payouts.
+- No production rows, payment records, payout destinations, migration ledger, RLS policies, storage objects, provider settings or secrets were changed.
+
+**Live database snapshot (current at review time)**
+- Job posts: 1 published.
+- Applications: 3 total — 1 accepted, 2 submitted.
+- Engagements: 1 offered.
+- Engagement milestones: 1 planned.
+- Milestone payments: 0.
+- Freelancer earnings: 0.
+- Freelancer payout methods: 0.
+- Freelancer payout requests: 0.
+- Work conversations/messages: 0.
+- The current live engagement is `offered`, not accepted. The candidate must accept it before the milestone can be funded. Earlier snapshots are not a substitute for this live state.
+
+**Source and database controls verified**
+- Job applications: applicants can submit only to published, unexpired jobs owned by a different account; duplicate applications are constrained by a unique (job, applicant) key. Employer review checks employer ownership, allowed state transitions and uses a compare-and-set status update.
+- Engagement offer: route validates application ownership/status, currency, milestone totals and milestone count; the database enforces one engagement per application and unique milestone sequence. If milestone insertion fails, route attempts to remove the newly created engagement.
+- Candidate offer response: only the assigned applicant can accept/decline; update is conditional on the offered state.
+- Milestone funding: only the hiring employer can initiate; engagement must be accepted; milestone order is enforced; amount/currency are taken from stored records; Paystack currency is checked; duplicate payment per milestone is constrained; checkout references and Paystack transaction IDs are unique.
+- Paystack verification and webhook: both independently verify the transaction with Paystack and call the same service-role-only fulfillment RPC. The RPC checks the exact reference, amount and currency and binds a transaction ID idempotently. The webhook signature is validated before processing.
+- Candidate submission: assigned candidate only; accepted engagement; paid milestone required; allowed milestone states are conditional; submission note and HTTPS URL are validated.
+- Employer milestone approval: authenticated employer session calls the RPC; RPC independently checks `auth.uid()`, employer ownership, accepted engagement, submitted state and matching paid payment. Earning creation is unique per milestone/payment; engagement moves to completed only when all milestones are approved.
+- Revision requests: employer ownership and submitted state are checked; update is conditional and revision note is length-limited.
+- Messaging: route checks the applicant/employer relationship and rejects same-account messaging; conversation is unique per application; message rows enforce distinct sender/recipient and body length. RLS limits reads to the applicant or employer owner. Notifications are attempted after sending.
+- Candidate files: private bucket; owner upload/read/delete policies and a separate employer read policy tied to the employer-owned job application and exact resume storage path.
+- Employer verification evidence: private bucket; owner upload and owner/admin read policies.
+- Payout methods and payout request tables have RLS enabled with no direct anon/authenticated table policies/grants in the prior privilege audit; APIs use authenticated identity and server-side admin client. Freelancer-facing API masks destination references.
+- Payout request RPC requires the signed-in freelancer, matching payout currency, an existing payout method, available earnings and no pending/approved duplicate request; it locks the profile row and reserves earnings. Admin review route requires the platform-admin gate. The payout review RPC is executable only by service_role; the route supplies the authenticated admin identity after the server-side owner-email and profile-role checks. Marking paid requires explicit confirmation that the external transfer happened.
+- Manual bank/mobile-money settlement only; no automated transfer integration is claimed.
+
+**Defect found and correction prepared**
+- The milestone checkout route used immutable `created_at` as the stale-attempt retry guard. Concurrent retries after the two-minute wait could both match the same pending payment row and race while replacing the Paystack reference and inserting the single checkout-session row.
+- A separate draft PR #56 was opened: https://github.com/apostle24/nbjcreative-hub/pull/56
+- Branch: `fix/work-milestone-retry-claim`; head `b4dcafa7476e105ef72c1867ad516e99b2bfeb4a`.
+- The route now uses `updated_at` for the retry age and includes `updated_at < cutoff` in the conditional update while setting `updated_at` to the new attempt time. This is a database compare-and-set claim so only one concurrent retry should claim a stale row.
+- Added a pure retry-window helper and unit tests for the two-minute boundary and invalid timestamps.
+- PR #56 is draft, unmerged and undeployed. CI had not yet appeared when checked. No production payment was initiated; no migration is required.
+
+**Outstanding end-to-end acceptance**
+- No real Work payment, earning, payout, or messaging journey has yet been exercised in a safe multi-account browser test.
+- Need separate employer and candidate accounts in a disposable Work test environment to prove: job publication → application → employer review → offer → candidate acceptance → Paystack test milestone funding → submission → approval/revision → earning → payout request → admin review/manual settlement.
+- Also verify both directions of messaging, notification recipient accuracy, cross-account denial, duplicate/parallel checkout behavior and webhook/return idempotency.
+- Do not use live funds or make a manual transfer for acceptance testing without explicit approval.
+
+**Classification**
+- **Working by source/database review:** application and engagement ownership checks, milestone state/payment checks, Paystack verification paths, messaging participant checks, private candidate/employer file access and payout reservation/review gates.
+- **Defect correction prepared:** concurrent stale milestone checkout retry claim (PR #56).
+- **Still outstanding:** CI for PR #56; disposable database concurrency test; authenticated two-account browser acceptance; real lifecycle evidence for milestone payment, earnings, payouts and messages.
+- **Deployment:** no Work application change or production database change deployed.
+
+**Next action:** complete PR #56 CI and a safe concurrency test, then proceed with the agreed Vendor Centre and Business acceptance review. Keep Marketplace checkout and the existing Academy learning UI unchanged.
