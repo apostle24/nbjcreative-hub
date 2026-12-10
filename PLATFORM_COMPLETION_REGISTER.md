@@ -773,7 +773,7 @@ The one active enrolment belongs to the free GHS 0.00 course; the USD 66.75 cour
   4. Recheck lesson availability on the server before creating any paid Academy payment transaction.
   5. Protect publication and last-lesson deletion with database triggers; protect direct free enrolment with an RLS readiness condition.
   6. Add a unit test for the readiness helper.
-- The current PR head has passed the automated unit-test step and TypeScript check. Its production build is still being checked; do not label the PR fully green until the current head's CI run completes.
+- Current PR head `4bf6c1427973e62d397d62c8489470daa1963ad1` completed GitHub Actions CI run 48613225831 successfully: dependency install, automated tests, TypeScript check and production build all passed. This is source/CI verification, not a live database migration or authenticated browser journey.
 - The SQL migration `0096_academy_course_readiness_guards.sql` is part of the PR and has **not** been applied to the live Supabase project. The PR remains a draft and has not been merged or deployed. Application code calls the new database functions, so the migration must be reviewed and applied before the app code is merged/deployed.
 - The existing Marketplace Paystack checkout and existing Academy learning/certificate UI are not changed by this proposal.
 
