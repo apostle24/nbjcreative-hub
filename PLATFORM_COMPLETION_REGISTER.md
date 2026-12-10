@@ -814,3 +814,13 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 **Classification:** Static migration review completed; CI passed; database-level behavior and authenticated student/instructor acceptance remain unverified. The correction is prepared but not released.
 
 **Next action:** Validate the migration in a disposable/staging Supabase project, including empty-course publication, free-enrolment denial, paid-checkout denial, final-lesson deletion (including section cascade), and concurrent changes. Then complete role-based Academy acceptance before considering production rollout. Continue the agreed Work/Vendor/Business acceptance review without rebuilding existing features.
+
+
+### Staging availability check — 2026-12-10
+
+- Supabase account currently lists one project, `nbjcreative-hub`; no separate staging project or development branch exists.
+- The live project has no Supabase development branches. No branch/project was created because branch creation can incur additional usage cost and requires a separate cost review/approval.
+- PR #55's two readiness RPCs are SECURITY DEFINER functions in the exposed `public` schema and intentionally grant execution to `anon` so the public catalogue/course page can check whether a published course has lessons. The returned data is limited to readiness booleans/course IDs, but this public callable surface must be explicitly tested with the anon role and reviewed with Supabase security advisors before rollout. Do not treat the current static review as final security approval.
+- No staging database is currently available to validate the migration's PostgreSQL triggers, RLS behavior, or concurrency. The live production database remains untouched.
+
+**Next required decision:** authorize a safe staging environment (and any quoted cost) before the Academy migration can be exercised. Until then, PR #55 stays draft and unreleased.
