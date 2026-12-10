@@ -98,7 +98,7 @@ export async function POST(request: Request) {
         body: JSON.stringify({
           email, amount, currency, reference, callback_url: siteUrl + "/payment/callback",
           metadata: { payment_type: "work_milestone", work_reference: reference, milestone_id: milestone.id, engagement_id: engagement.id, employer_id: auth.user.id }
-        }), cache: "no-store"
+        }), cache: "no-store", signal: AbortSignal.timeout(20000)
       });
     } catch {
       await admin.from("work_milestone_payments").update({ status: "failed" }).eq("id", paymentId).eq("status", "pending");
