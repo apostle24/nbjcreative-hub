@@ -265,3 +265,95 @@ The following items listed as open in the earlier notes are already addressed in
 - Review upload MIME/type enforcement, private bucket configuration, backup/recovery, monitoring and complete role-based RLS grants before public launch.
 
 This update is based on the current GitHub source tree. It does not prove live Supabase migration parity, live production data integrity, Render deployment health or completion of user journeys.
+
+## Full platform audit update — 2026-12-10
+
+This section is the current audit baseline and supersedes older status notes where they conflict. Historical notes above are retained for traceability. Do not reopen modules marked working below unless new evidence identifies a defect.
+
+### Audit evidence and current deployment
+
+- Reviewed the current GitHub source tree, 37 API route handlers, key module pages, payment and fulfilment functions, live Supabase schema/data, Supabase security/performance advisors, Render service configuration, environment-variable names, deployment history and CI.
+- Current main commit: `938a3b0f5e7841b44bb116d365d87f240a2c5690`.
+- The Paystack webhook signature fallback correction is merged and its Render deployment is **LIVE**.
+- The corresponding CI run passed automated tests, TypeScript checking and the production build.
+- The current suite has 4 test files and 20 test cases. Coverage is still unit-level; there is no complete browser-based end-to-end suite. The CI workflow does not currently run the lint script.
+
+### Current module status from live data and source
+
+#### Marketplace and Vendor Centre
+
+- Marketplace checkout and Paystack payment were already tested successfully by the owner. Do not rebuild checkout or repeat that payment test.
+- Live data: 2 approved vendor profiles and 6 published products (5 priced in GHS and 1 in USD).
+- Seller onboarding and direct product publishing are implemented. Physical, digital and online-service product types are present.
+- There is 1 paid order and 13 pending orders. The paid digital item has a valid, non-revoked download entitlement; its private storage object exists and a download has been recorded.
+- The online-service item in the paid test order is still `not_started` with no deliverable. This is awaiting seller fulfilment, not a checkout defect.
+- The customer refund workflow exists, but it only accepts successfully paid Paystack orders and currently supports full-order refunds. A pending order is not eligible for a refund request.
+- Vendor payout logic and administrator review exist, but there are currently no saved vendor payout methods and no vendor payout requests. Paid seller-attributed sales currently total GHS 22. The manual external-transfer process has not yet been exercised end to end.
+- Important currency gap: the vendor product form offers GHS, USD, GBP and EUR, while all marketplace checkouts use Paystack. Paystack's current published currency availability for Ghana-based businesses is GHS; international card customers can pay a Ghana merchant in GHS. One live product is priced in USD, so international pricing/payment coverage is not complete. Do not silently change existing product prices. Evaluate and configure a Ghana-eligible second gateway before promising multi-currency checkout.
+
+#### NBJ Academy
+
+- The owner has confirmed Academy's course creation, lessons, learning and certificate flows as working; do not rebuild or reopen them without new evidence.
+- Live data shows 2 published courses and 1 active enrolment.
+- A public certificate verification page and the `verify_academy_certificate` RPC exist in the current source/database.
+- There are currently no instructor earnings or payout requests, so paid-course settlement and instructor payout remain untested with live transactions.
+
+#### NBJ Work
+
+- The employer application visibility issue is resolved and was confirmed by the owner. Do not reopen it.
+- Live data shows 1 published job, 3 applications (2 submitted and 1 accepted), 1 offered engagement and 1 planned milestone.
+- Offer creation, candidate response, milestone submission/review and payment routes/functions exist. The complete candidate-to-employer-to-paid-milestone-to-completion journey still needs controlled end-to-end acceptance with separate employer and candidate accounts.
+
+#### NBJ Business
+
+- Live data shows 2 active business workspaces and 7 enquiries (6 new and 1 in progress).
+- Business profile, enquiry, team, finance, opportunities and connections screens/schema are present. Opportunities and connections currently have no records, so those journeys have not yet been exercised with real participants.
+- Public enquiry abuse protection exists. Email notification code is present, but real email delivery is not configured.
+
+#### Admin Centre
+
+- The live owner identity passes both administrator gates: the platform owner email allowlist and `profiles.role = 'admin'`.
+- Admin pages/routes exist for product management, vendor review, Work employer verification, vendor payouts, refunds, product reviews, support and Academy finance.
+- No dedicated platform-wide user/role management screen, unified audit trail, disputes console or cross-module reporting dashboard was found in the current Admin Centre. Decide which of these are required for the first public release rather than expanding scope without a decision.
+
+#### Notifications and support
+
+- Unified account notifications and module-specific notification surfaces exist.
+- Live unread counts at audit time: 5 customer, 7 vendor and 3 Academy notifications.
+- Support inbox/conversation code exists; live data contains 1 support message and 1 reply.
+
+### Security, data and infrastructure findings
+
+- Live Supabase schema: 59 public tables, all 59 with RLS enabled; 123 public policies; 64 public routines.
+- All 61 public SECURITY DEFINER functions have an explicit `search_path`.
+- Seven RLS-enabled tables have no policies, but they also have no direct table privileges for `anon` or `authenticated`; these are currently accessed through protected server-side routes. Do not add broad client policies to them.
+- The 37 API route handlers were inventoried. Administrator routes use the platform-admin authorization helper; user-specific routes authenticate the user; the public business-enquiry route has abuse-rate protection; the Paystack webhook verifies signatures.
+- The 14 advisor warnings for anonymous-executable SECURITY DEFINER functions are not automatically vulnerabilities: the inspected functions expose public listings/profiles/reviews, certificate verification or boolean permission checks. Keep their outputs limited to intentionally public data; do not revoke them wholesale.
+- One privacy point remains for review before broad launch: the public Academy course-review RPC currently returns the reviewer's profile full name. Confirm that public name display is intentional/consented or add an anonymous display option.
+- Supabase advisors also report 35 foreign keys without covering indexes, 30 RLS auth-initplan warnings, 61 multiple-permissive-policy warnings and 30 unused indexes. These are performance/maintainability work items; prioritize using query patterns and plans rather than adding/removing indexes or policies blindly.
+- Storage has 6 buckets. Product covers are public; product downloads, Academy materials, service deliverables, candidate files and employer verification evidence are private.
+- Supabase leaked-password protection remains a plan-gated setting on the current project plan.
+- Repository inventory contains 86 SQL migration files, while the live migration ledger currently shows 21 applied entries (timestamped entries from 2026-11-28 through 2026-12-04). The repository also contains two different `0016` migrations. The live schema is already populated; do not replay, rename or reorder the old migration files until a safe baseline/history reconciliation is designed.
+- Render currently runs on the free plan with one instance, the `onrender.com` subdomain and no configured health-check path. No custom domain is attached.
+- Render currently has the Supabase and Paystack API variables, but no `PAYSTACK_WEBHOOK_SECRET`, `RESEND_API_KEY` or `RESEND_FROM_EMAIL`. The webhook code now accepts the legacy Paystack signature while the API secret key remains configured. Generate/configure the new webhook signing secret before removing the legacy secret key.
+- Resend integration hooks exist for business enquiries and team invitations, but real transactional email requires a verified sender/domain and the missing environment variables.
+- No OpenAI, Gemini or other AI integration was found in the repository or current Render environment. NBJ Intelligence remains future work, not a completed feature.
+
+### Fixed in this audit
+
+- Hardened Paystack webhook verification to accept either the modern signing-secret signature or the legacy `X-Paystack-Signature` during the transition period.
+- Added focused tests for legacy, modern, fallback, invalid and stale signatures.
+- Merged as commit `938a3b0f5e7841b44bb116d365d87f240a2c5690`; CI passed and Render deployment is live.
+
+### Remaining work — fixed order, no module rotation
+
+1. **International payments:** confirm the intended Ghana merchant settlement model, verify a Flutterwave account (or another eligible provider), then implement and test a second gateway without changing the working Paystack GHS path or existing product prices.
+2. **Vendor payout readiness:** configure a payout method for the seller account and complete a controlled small-value payout acceptance test; preserve manual-transfer confirmation until a verified transfer integration exists.
+3. **NBJ Work acceptance:** run the full employer/candidate offer, response, milestone payment, submission, review and completion flow using separate test accounts.
+4. **Business growth workflows:** exercise opportunities and connections; decide whether CRM/customer follow-up history and sales pipeline are part of the first release.
+5. **Admin completion:** decide whether user/role management, a unified audit trail, disputes and cross-module reporting are launch requirements, then build only the approved gaps.
+6. **Transactional email:** connect the permanent domain, verify the sender, configure Resend and test enquiry/team invitation delivery.
+7. **AI integration:** scope and implement NBJ Intelligence after the core journeys and provider dependencies are stable.
+8. **Launch hardening:** configure health checks, backups/recovery, monitoring/error reporting, accessibility, mobile/responsive checks, performance, SEO, legal/market readiness and final role-based acceptance.
+
+The Marketplace, Academy, Business and confirmed Work visibility fixes are not to be restarted as audit tasks. Continue from the first genuinely incomplete item above and update this register when a change is actually verified.
