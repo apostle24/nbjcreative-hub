@@ -25,6 +25,29 @@ revoke all on function public.academy_course_has_lessons(uuid) from public;
 revoke all on function public.academy_course_has_lessons(uuid) from anon;
 grant execute on function public.academy_course_has_lessons(uuid) to anon, authenticated;
 
+create or replace function public.get_published_academy_course_readiness(p_course_ids uuid[])
+returns table(course_id uuid, has_lessons boolean)
+language sql
+stable
+security definer
+set search_path = ''
+as $
+  select c.id,
+    exists (
+      select 1
+      from public.academy_sections s
+      join public.academy_lessons l on l.section_id = s.id
+      where s.course_id = c.id
+    ) as has_lessons
+  from public.academy_courses c
+  where c.id = any(coalesce(p_course_ids, '{}'::uuid[]))
+    and c.status = 'published';
+$;
+
+revoke all on function public.get_published_academy_course_readiness(uuid[]) from public;
+revoke all on function public.get_published_academy_course_readiness(uuid[]) from anon;
+grant execute on function public.get_published_academy_course_readiness(uuid[]) to anon, authenticated;
+
 drop policy if exists "Students enrol themselves in free published courses"
   on public.academy_enrollments;
 
