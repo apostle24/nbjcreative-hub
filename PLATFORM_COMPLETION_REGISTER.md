@@ -273,9 +273,10 @@ This section is the current audit baseline and supersedes older status notes whe
 ### Audit evidence and current deployment
 
 - Reviewed the current GitHub source tree, 37 API route handlers, key module pages, payment and fulfilment functions, live Supabase schema/data, Supabase security/performance advisors, Render service configuration, environment-variable names, deployment history and CI.
-- Current main commit: `938a3b0f5e7841b44bb116d365d87f240a2c5690`.
-- The Paystack webhook signature fallback correction is merged and its Render deployment is **LIVE**.
-- The corresponding CI run passed automated tests, TypeScript checking and the production build.
+- Current main application commit: `c6bf162322c41d7126f68c73b0a71fa321cbce5c`.
+- The Paystack webhook signature fallback correction and the country-aware Paystack currency guards are merged and **LIVE on Render**.
+- Dependency remediation is also merged and **LIVE on Render**: Vitest 5.1.2 and PostCSS 8.5.34 (including Next.js's nested PostCSS override). The latest full and production-only npm audits both report **zero vulnerabilities**.
+- CI passed automated tests, TypeScript checking and the production build. The CI workflow now reports full and production-only dependency audits.
 - The current suite has 4 test files and 20 test cases. Coverage is still unit-level; there is no complete browser-based end-to-end suite. The CI workflow does not currently run the lint script.
 
 ### Current module status from live data and source
@@ -289,12 +290,12 @@ This section is the current audit baseline and supersedes older status notes whe
 - The online-service item in the paid test order is still `not_started` with no deliverable. This is awaiting seller fulfilment, not a checkout defect.
 - The customer refund workflow exists, but it only accepts successfully paid Paystack orders and currently supports full-order refunds. A pending order is not eligible for a refund request.
 - Vendor payout logic and administrator review exist, but there are currently no saved vendor payout methods and no vendor payout requests. Paid seller-attributed sales currently total GHS 22. The manual external-transfer process has not yet been exercised end to end.
-- Important currency gap: the vendor product form offers GHS, USD, GBP and EUR, while all marketplace checkouts use Paystack. Paystack's current published currency availability for Ghana-based businesses is GHS; international card customers can pay a Ghana merchant in GHS. One live product is priced in USD, so international pricing/payment coverage is not complete. Do not silently change existing product prices. Evaluate and configure a Ghana-eligible second gateway before promising multi-currency checkout.
+- Important currency gap: the vendor product form offers GHS, USD, GBP and EUR, while all marketplace checkouts use Paystack. Paystack's current published currency availability for Ghana-based businesses is GHS; international card customers can pay a Ghana merchant in GHS. One live product is priced in USD, so international pricing/payment coverage is not complete. A country-aware server-side guard now blocks unsupported Paystack currencies before order creation and again at payment initialization. Existing prices are unchanged; the USD product remains listed but cannot be paid through Paystack until another provider is enabled. Evaluate and configure a Ghana-eligible second gateway before promising multi-currency checkout.
 
 #### NBJ Academy
 
 - The owner has confirmed Academy's course creation, lessons, learning and certificate flows as working; do not rebuild or reopen them without new evidence.
-- Live data shows 2 published courses and 1 active enrolment.
+- Live data shows 2 published courses and 1 active enrolment. One published course is priced in USD and currently has no enrolments or paid transactions; the Paystack currency guard blocks its unsupported checkout until another provider is enabled.
 - A public certificate verification page and the `verify_academy_certificate` RPC exist in the current source/database.
 - There are currently no instructor earnings or payout requests, so paid-course settlement and instructor payout remain untested with live transactions.
 
@@ -335,9 +336,10 @@ This section is the current audit baseline and supersedes older status notes whe
 - Supabase leaked-password protection remains a plan-gated setting on the current project plan.
 - Repository inventory contains 86 SQL migration files, while the live migration ledger currently shows 21 applied entries (timestamped entries from 2026-11-28 through 2026-12-04). The repository also contains two different `0016` migrations. The live schema is already populated; do not replay, rename or reorder the old migration files until a safe baseline/history reconciliation is designed.
 - Render currently runs on the free plan with one instance, the `onrender.com` subdomain and no configured health-check path. No custom domain is attached.
-- Render currently has the Supabase and Paystack API variables, but no `PAYSTACK_WEBHOOK_SECRET`, `RESEND_API_KEY` or `RESEND_FROM_EMAIL`. The webhook code now accepts the legacy Paystack signature while the API secret key remains configured. Generate/configure the new webhook signing secret before removing the legacy secret key.
+- Render currently has the Supabase and Paystack API variables, including `PAYSTACK_MERCHANT_COUNTRY=GH`, but no `PAYSTACK_WEBHOOK_SECRET`, `RESEND_API_KEY` or `RESEND_FROM_EMAIL`. The webhook code now accepts the legacy Paystack signature while the API secret key remains configured. Generate/configure the new webhook signing secret before removing the legacy secret key.
 - Resend integration hooks exist for business enquiries and team invitations, but real transactional email requires a verified sender/domain and the missing environment variables.
 - No OpenAI, Gemini or other AI integration was found in the repository or current Render environment. NBJ Intelligence remains future work, not a completed feature.
+- The repository does not currently commit an npm lockfile. The current audit is clean, but dependency resolution is not fully reproducible across future installs; add and maintain a lockfile as a separate hardening task.
 
 ### Fixed in this audit
 
