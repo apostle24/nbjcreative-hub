@@ -38,16 +38,16 @@ export default function AcademyPage() {
         setError("Courses are being prepared. Please check back soon.");
       } else {
         const publishedCourses = (data ?? []) as Course[];
-        const readiness = await Promise.all(publishedCourses.map(async course => {
-          const { data: ready, error: readinessError } = await supabase.rpc(
-            "academy_course_has_lessons", { p_course_id: course.id }
-          );
-          return { courseId: course.id, ready: ready === true, error: readinessError };
-        }));
-        if (readiness.some(item => item.error)) {
+        const { data: readinessRows, error: readinessError } = await supabase.rpc(
+          "get_published_academy_course_readiness",
+          { p_course_ids: publishedCourses.map(course => course.id) }
+        );
+        if (readinessError) {
           setError("We couldn't verify course content. Please try again shortly.");
         } else {
-          const readyCourseIds = new Set(readiness.filter(item => item.ready).map(item => item.courseId));
+          const readyCourseIds = new Set((readinessRows ?? [])
+            .filter((item: { has_lessons: boolean }) => item.has_lessons)
+            .map((item: { course_id: string }) => item.course_id));
           setCourses(publishedCourses.filter(course => readyCourseIds.has(course.id)));
         }
       }
