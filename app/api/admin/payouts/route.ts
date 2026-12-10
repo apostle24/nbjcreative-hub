@@ -59,6 +59,9 @@ export async function PATCH(request: Request) {
     if (status === "paid" && current.status !== "approved") {
       return NextResponse.json({ error: "Approve the request before marking it paid." }, { status: 409 });
     }
+    if (status !== "paid" && current.status !== "pending") {
+      return NextResponse.json({ error: "Only pending payout requests can be approved or rejected." }, { status: 409 });
+    }
     const now = new Date().toISOString();
     const update: Record<string, unknown> = { status, admin_note: adminNote || null, reviewed_at: now };
     if (status === "paid") { update.paid_at = now; update.paid_by = auth.userId; }
