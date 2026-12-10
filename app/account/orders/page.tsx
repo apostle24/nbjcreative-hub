@@ -18,7 +18,7 @@ type OrderItem = {
   product_type?: string; item_fulfillment_status?: string; shipping_carrier?: string | null; tracking_number?: string | null; tracking_url?: string | null; seller_fulfillment_note?: string | null; shipped_at?: string | null; delivered_at?: string | null;
   service_status?: string; service_seller_note?: string | null; service_customer_note?: string | null;
   service_submitted_at?: string | null; service_completed_at?: string | null; service_revision_count?: number;
-  customer_received_at?: string | null; customer_received_by?: string | null;
+  customer_received_at?: string | null;
   downloads: DownloadItem[];
   service_deliverables?: { id: string; file_name: string; content_type: string | null; size_bytes: number; created_at: string }[];
 };
