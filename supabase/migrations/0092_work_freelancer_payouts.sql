@@ -158,7 +158,8 @@ declare
   v_note text := nullif(trim(coalesce(p_admin_note,'')), '');
 begin
   select role::text into v_admin_role from public.profiles where id = p_admin_id;
-  if v_admin_role <> 'admin' then raise exception 'Administrator permission is required.'; end if;
+  if coalesce(v_admin_role,'') <> 'admin' then raise exception 'Administrator permission is required.'; end if;
+  if length(coalesce(v_note,'')) > 1000 then raise exception 'Administrator note is too long.'; end if;
 
   select * into v_request from public.work_freelancer_payout_requests
   where id = p_request_id for update;
