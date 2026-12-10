@@ -84,6 +84,8 @@ export async function POST(request: Request) {
         p_amount_subunits: Number(payment.amount), p_currency: String(payment.currency)
       });
       if (error || !data?.[0]) return NextResponse.json({ error: "Verified Work milestone payment could not be recorded." }, { status: 500 });
+      const { data: workPayment } = await admin.from("work_milestone_payments").select("id").eq("reference", workReference).maybeSingle();
+      if (workPayment) await admin.from("work_milestone_payment_sessions").delete().eq("payment_id", workPayment.id);
       return NextResponse.json({ received: true, processed: true, type: "work_milestone" });
     }
     if (metadata.payment_type === "academy_course") {
