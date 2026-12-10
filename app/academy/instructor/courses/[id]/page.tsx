@@ -78,10 +78,17 @@ export default function CurriculumBuilderPage() {
   }
 
   async function deleteSection(section: Section) {
+    const totalLessons = sections.reduce((total, item) => total + item.lessons.length, 0);
+    if (course?.status === "published" && totalLessons > 0 && totalLessons <= section.lessons.length) {
+      setError("A published course must keep at least one lesson. Add another lesson or unpublish the course before deleting this section.");
+      return;
+    }
     if (!window.confirm("Delete this section and all its lessons?")) return;
     setBusy(true); setError(""); setNotice("");
     const { error: deleteError } = await createClient().from("academy_sections").delete().eq("id", section.id);
-    if (deleteError) setError("Couldn't delete this section.");
+    if (deleteError) setError(deleteError.message.includes("last lesson")
+      ? "This section contains the final lesson for a published or enrolled course. Add another lesson or unpublish the course before deleting it."
+      : "Couldn't delete this section. Please refresh and try again.");
     else { setNotice("Section deleted."); await loadCurriculum(); }
     setBusy(false);
   }
@@ -148,10 +155,17 @@ export default function CurriculumBuilderPage() {
   }
 
   async function deleteLesson(lesson: Lesson) {
+    const totalLessons = sections.reduce((total, section) => total + section.lessons.length, 0);
+    if (totalLessons <= 1 && course?.status === "published") {
+      setError("A published course must keep at least one lesson. Add another lesson or unpublish the course before removing its final lesson.");
+      return;
+    }
     if (!window.confirm("Delete this lesson?")) return;
     setBusy(true); setError(""); setNotice("");
     const { error: deleteError } = await createClient().from("academy_lessons").delete().eq("id", lesson.id);
-    if (deleteError) setError("Couldn't delete this lesson.");
+    if (deleteError) setError(deleteError.message.includes("last lesson")
+      ? "This is the final lesson for a published or enrolled course. Add another lesson or unpublish it before deleting this one."
+      : "Couldn't delete this lesson. Please refresh and try again.");
     else { setNotice("Lesson deleted."); await loadCurriculum(); }
     setBusy(false);
   }
