@@ -1120,3 +1120,51 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 3. Continue Business UI/API multi-workspace selector consistency checks and authenticated finance/invitation flows.
 4. Continue Work retry concurrency stress test.
 5. Keep all changes in reviewed draft PRs and validation only until explicit production rollout approval.
+
+
+## Customer physical-order receipt confirmation — implementation draft — 2026-12-10
+
+**Scope and design**
+- Added migration `0103_customer_physical_receipt_confirmation.sql` with nullable `order_items.customer_received_at` and `customer_received_by` audit fields.
+- Added `confirm_physical_order_receipt(uuid)`, a SECURITY DEFINER RPC with an empty search path. It requires an authenticated caller, verifies the order belongs to that caller, requires paid order status, physical item type and seller-delivered state, and locks the order item before writing the confirmation.
+- Confirmation is idempotent: repeated calls return the original timestamp and do not replace the original actor or timestamp.
+- Function execution is revoked from PUBLIC/anon and granted to authenticated. No direct authenticated table UPDATE grant was added.
+- Added `POST /api/account/orders/confirm-receipt` using the signed-in session client and the protected RPC. Added the confirmation state/action to Customer → My Orders and included the audit fields in the order-history API response.
+- Seller delivery and customer receipt remain separate states. The feature does not modify payment state, Paystack checkout, stock, vendor shipment status or order-level fulfilment calculations.
+
+**Isolated validation**
+- Applied migration 0103 only to validation project `xuhqtnubspmferixuzxh`; production project `bawlacbsqcbylisjvmwp` was not modified.
+- Synthetic customer successfully confirmed the delivered, paid physical validation item.
+- Retry returned the same original timestamp with `already_confirmed=true`.
+- A different synthetic user was denied when attempting to confirm the item.
+- The same customer was denied when attempting to confirm an online-service item.
+- Confirmed function privilege boundary: anon cannot execute; authenticated can execute.
+- No real orders, customer accounts, payments or shipments were changed.
+
+**Not yet verified**
+- CI/typecheck/build for this feature branch.
+- Authenticated HTTP endpoint and browser/UI interaction; validation identities are SQL-only and cannot sign in.
+- Negative-case tests for unpaid and not-yet-delivered physical items were subsequently completed successfully; see the additional validation note below.
+- Production migration and release have not been approved or performed.
+
+**Next**
+1. Complete CI and review the draft PR.
+2. Provision an isolated authenticated app session to verify the POST endpoint and My Orders button end to end.
+3. Keep production unchanged until explicit rollout approval.
+
+**Additional negative-case validation — 2026-12-10**
+- In a transaction against the validation fixture, temporarily changed the delivered physical item to shipped and verified the RPC rejected confirmation; restored the fixture to delivered.
+- Temporarily changed the same order to pending and verified the RPC rejected confirmation; restored the fixture to paid.
+- Both negative tests passed and all fixture state was restored. No production data was touched.
+
+
+### Customer receipt confirmation CI and source review — 2026-12-10
+
+- Latest PR #61 head: `6b86f18e8936db03713fbb0956e5c0ad6384042d`.
+- Latest CI run `48626228011` completed successfully: dependency installation, automated tests, TypeScript check and production build all passed.
+- Reviewed the migration, signed-in API route, customer order-history API and My Orders UI on the feature branch. The order-history query is constrained to the authenticated customer's order IDs; it exposes only the receipt timestamp, not the audit actor ID. The receipt action appears only for paid physical items marked delivered.
+- No PR review threads or submitted reviews were present at the time of review.
+- Isolated SQL/RPC acceptance remains passed as documented above: correct customer succeeds; retry is idempotent; wrong customer, online-service item, unpaid order and non-delivered item are rejected; anon cannot execute the RPC.
+- **Still not verified:** signed-in HTTP/API execution and the actual browser button journey. The validation identities are SQL-only and have no usable login credentials. CI success is not a substitute for this acceptance.
+- PR #61 remains draft, open, unmerged and undeployed. Migration 0103 is sequentially dependent on the earlier pending migrations 0096–0102; do not merge/apply it ahead of those dependencies.
+- No production Supabase project, Render service, Paystack setting, live order or customer record was changed.
