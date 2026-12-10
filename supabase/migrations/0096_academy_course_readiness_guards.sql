@@ -119,7 +119,7 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 
 revoke all on function public.prevent_empty_academy_course_publication() from public, anon, authenticated;
 
@@ -175,7 +175,7 @@ begin
 
   return old;
 end;
-$;
+$$;
 
 revoke all on function public.prevent_deleting_last_academy_lesson() from public, anon, authenticated;
 
