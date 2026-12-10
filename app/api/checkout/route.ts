@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { getPaystackMerchantCountry, isPaystackCurrencySupported } from "@/lib/paystack-currency";
+import { isFlutterwaveCurrencyEnabled } from "@/lib/flutterwave-currency";
 
 export async function POST(request: Request) {
   try {
@@ -38,20 +39,33 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "We couldn't validate the currency for your cart. Please try again." }, { status: 500 });
     }
 
+    if (!cartProducts || cartProducts.length !== productIds.length) {
+      return NextResponse.json({ error: "A product in your cart is no longer available. Please refresh your cart." }, { status: 409 });
+    }
+    const currencies = [...new Set(cartProducts.map(product => String(product.currency || "").trim().toUpperCase()))];
+    if (currencies.length !== 1) {
+      return NextResponse.json({ error: "Please place separate orders for products with different currencies." }, { status: 422 });
+    }
+
+    const currency = currencies[0];
     const merchantCountry = getPaystackMerchantCountry();
-    const unsupportedProduct = (cartProducts || []).find(product =>
-      !isPaystackCurrencySupported(product.currency, merchantCountry)
-    );
-    if (unsupportedProduct) {
-      const unsupportedCurrency = String(unsupportedProduct.currency || "unknown").toUpperCase();
+    const provider = isPaystackCurrencySupported(currency, merchantCountry)
+      ? "paystack"
+      : isFlutterwaveCurrencyEnabled(currency)
+        ? "flutterwave"
+        : null;
+
+    if (!provider) {
       return NextResponse.json({
-        error: `${unsupportedCurrency} checkout is not enabled for the current Paystack merchant market (${merchantCountry}). Please choose a product priced in a supported currency or try again when another payment option is available.`,
+        error: currency + " checkout is not enabled. Paystack does not support this currency for the current merchant market (" + merchantCountry + "), and no verified Flutterwave currency has been enabled for it yet.",
         code: "UNSUPPORTED_PAYMENT_CURRENCY"
       }, { status: 422 });
     }
 
     const shipping = body?.shipping && typeof body.shipping === "object" ? body.shipping : {};
-    const { data, error } = await supabase.rpc("create_pending_order", { p_items: items, p_shipping: shipping });
+    const { data, error } = await supabase.rpc("create_pending_order_with_provider", {
+      p_items: items, p_shipping: shipping, p_provider: provider
+    });
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
