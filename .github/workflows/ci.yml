@@ -39,23 +39,28 @@ jobs:
       - name: Report dependency advisories
         run: |
           npm audit --json > npm-audit.json || true
+          npm audit --omit=dev --json > npm-audit-production.json || true
+          npm ls next react react-dom postcss vitest @vitest/mocker tinypool --all || true
           node <<'NODE'
           const fs = require("node:fs");
-          try {
-            const audit = JSON.parse(fs.readFileSync("npm-audit.json", "utf8"));
-            console.log("npm audit totals:", JSON.stringify(audit.metadata?.vulnerabilities ?? {}));
-            for (const [name, item] of Object.entries(audit.vulnerabilities ?? {})) {
-              const details = (item.via ?? []).map(entry =>
-                typeof entry === "string" ? entry : `${entry.title} [${entry.url}]`
-              ).join("; ");
-              console.log(`${name} | ${item.severity} | affected: ${item.range} | fix: ${JSON.stringify(item.fixAvailable)} | ${details}`);
+          function report(path, label) {
+            try {
+              const audit = JSON.parse(fs.readFileSync(path, "utf8"));
+              console.log(label + " totals:", JSON.stringify(audit.metadata?.vulnerabilities ?? {}));
+              for (const [name, item] of Object.entries(audit.vulnerabilities ?? {})) {
+                const details = (item.via ?? []).map(entry =>
+                  typeof entry === "string" ? entry : `${entry.title} [${entry.url}]`
+                ).join("; ");
+                console.log(`${name} | ${item.severity} | direct=${item.isDirect} | dev=${item.dev} | nodes=${(item.nodes ?? []).join(",")} | affected: ${item.range} | fix: ${JSON.stringify(item.fixAvailable)} | ${details}`);
+              }
+              if (audit.error) console.log(label + " error:", JSON.stringify(audit.error));
+            } catch (error) {
+              console.log("Could not parse " + path + ":", String(error));
             }
-            if (audit.error) console.log("npm audit reported an error:", JSON.stringify(audit.error));
-          } catch (error) {
-            console.log("Could not parse npm audit output:", String(error));
           }
+          report("npm-audit.json", "Full audit");
+          report("npm-audit-production.json", "Production-only audit");
           NODE
-
       - name: Run automated tests
         run: npm run test
 
