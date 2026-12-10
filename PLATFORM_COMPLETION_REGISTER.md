@@ -377,3 +377,52 @@ This section is the current audit baseline and supersedes older status notes whe
 8. **Launch hardening:** configure health checks, backups/recovery, monitoring/error reporting, accessibility, mobile/responsive checks, performance, SEO, legal/market readiness and final role-based acceptance.
 
 The Marketplace, Academy, Business and confirmed Work visibility fixes are not to be restarted as audit tasks. Continue from the first genuinely incomplete item above and update this register when a change is actually verified.
+
+
+## Continuing audit log — 2026-12-10 (reconciled against live state)
+
+This entry is appended to preserve the historical record above while correcting statements that no longer match the current repository or live services. It does not authorize a feature rebuild or change any production data.
+
+### Evidence baseline
+
+- Repository: `apostle24/nbjcreative-hub`; branch: `main`.
+- Current application commit at time of review: `a39d1c247509ebc733f4e9a286e4e75cc01fdce5` (`a39d1c2`).
+- Render service `srv-dbv0ggqjnfac73c7htr0` reports this commit as LIVE.
+- CI for the current commit passed automated tests, TypeScript checking and production build.
+- The current CI workflow runs dependency audit reporting, tests, typecheck and build; it does not run lint.
+- Repository test directory currently contains seven test files: Paystack currency, Paystack webhook signature, Flutterwave currency helper, Flutterwave webhook signature, product downloads, test setup and vendor review. Presence of Flutterwave helper tests does not mean Flutterwave is enabled in production.
+- No npm lockfile is committed; dependency installation is therefore not fully reproducible.
+
+### Live Supabase snapshot — rechecked 2026-12-10
+
+- 64 public base tables; all 64 have RLS enabled; 0 public tables have RLS disabled.
+- 123 public RLS policies and 70 public routines.
+- 67 public SECURITY DEFINER functions; the live query found no SECURITY DEFINER function missing an explicit `search_path` setting.
+- 28 migration-ledger entries are applied, from `20261128212403` through `20261210155625`. This is the live ledger count, not the number of SQL files in the repository. Do not replay or rename repository migrations based only on file counts.
+- 12 RLS-enabled tables have no policies. A separate live table-privilege query returned no direct `anon` or `authenticated` privileges on those 12 tables. This is not, by itself, evidence of public exposure; retain default-deny and review their server-side access paths before any policy change.
+- Six storage buckets were confirmed:
+  - Public: `product-covers` (5 MB; JPEG/PNG/WebP).
+  - Private: `product-downloads` (50 MB), `academy-materials` (200 MB), `service-deliverables` (50 MB), `work-candidate-files` (10 MB), `work-employer-verification` (10 MB).
+- Live counts at this check: products 6; vendor profiles 2; orders 14; order items 21; refund requests 0; vendor payout methods 0; vendor payout requests 0; Academy courses 2, enrolments 1, certificates 1; Work job posts 1, applications 3, engagements 1, milestone payments 0, freelancer earnings 0; Business workspaces 2, enquiries 7, opportunities 0, connections 0; support messages 1, replies 1.
+- All 14 Marketplace orders currently record provider `paystack`: 1 paid order (GHS 22.00) and 13 pending orders (GHS 2,127.63). The owner's successful Paystack purchase/payment test remains owner-confirmed.
+
+### Corrections to historical register statements
+
+- The earlier 2026-12-10 entry says Flutterwave hosted checkout and its provider-agnostic Marketplace layer are deployed, while also saying Flutterwave is disabled because credentials are absent. The live Render environment-variable names show Paystack configuration and no Flutterwave credentials or enablement variables. The live order rows show Paystack for all 14 orders. **Operational conclusion: Flutterwave is not configured or active in the current live service.** Its helper/test code is not proof of live activation. Do not configure or enable Flutterwave unless the owner explicitly approves it.
+- The previous entry's live counts (63 tables, 21 migration entries, 68 routines, 7 no-policy tables) are superseded by the current live snapshot above: 64 tables, 28 migration entries, 70 routines, 12 no-policy tables. Historical values are retained only for traceability.
+- The previous entry's stated current main commit `233eaa281be64a83012af7e90218efbff93eca10` is not the current main commit at this review. Current main is `a39d1c247509ebc733f4e9a286e4e75cc01fdce5`, and Render reports that commit LIVE.
+- The current Render health-check path remains unset. The repository health endpoint `/api/health` checks process responsiveness only; it does not establish database or payment-provider health.
+- Leaked-password protection remains unavailable on the current Supabase plan (plan-gated). Do not mark this as fixed.
+- No code, migration, database row, payment setting or production service configuration was changed during this review.
+
+### Status classification — current review
+
+- **Owner-confirmed working:** Marketplace Paystack purchase/payment; Academy course/lesson/certificate experience; Work employer application visibility correction.
+- **Source/CI/deployment verified:** current main commit is live; CI tests/typecheck/build passed; the Work milestone approval identity fix is included in the deployed commit.
+- **Live database observed:** module records and counts above; these counts establish data presence only, not completion of every user journey.
+- **Still requires controlled acceptance:** Vendor payout to a seller-supplied destination; Work paid milestone through freelancer earnings and payout; Business opportunity/connection flows; notification delivery; end-to-end support workflow; production backup/recovery and monitoring.
+- **Production hardening:** configure Render health-check path after reviewing the endpoint; add and maintain npm lockfile; include lint in CI if the project owner approves; verify backup/recovery and monitoring. These are review recommendations, not changes made here.
+
+### Record-keeping and change-control commitment
+
+For every subsequent NBJCreative Hub review or approved correction, append the date, exact scope, findings, action taken (or explicitly “no change”), verification evidence, commit/migration/deployment identifiers where applicable, owner test result, and remaining work to this register. Keep historical entries; add dated corrections rather than silently rewriting history. Do not rebuild owner-confirmed working modules. Do not change payment providers, production data, migrations, roles or deployment settings without explicit approval.
