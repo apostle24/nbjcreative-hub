@@ -65,7 +65,6 @@ export async function POST(request: Request) {
 
     const {data: existingMembers} = await admin.from("business_workspace_members").select("user_id").eq("workspace_id",workspaceId);
     let inviteeId: string | null = null;
-    // Find an existing account without exposing the Auth user directory.
     for (let page=1; page<=20 && !inviteeId; page++) {
       const {data,error} = await admin.auth.admin.listUsers({page,perPage:1000});
       if (error) return NextResponse.json({error:"Could not verify the invitee account."},{status:502});
@@ -82,23 +81,56 @@ export async function POST(request: Request) {
     const {data: pending} = await admin.from("business_workspace_invitations").select("id").eq("workspace_id",workspaceId).eq("email",email).eq("status","pending").maybeSingle();
     if (pending) return NextResponse.json({error:"An invitation for this email is already pending."},{status:409});
 
-    if (inviteeId && (!process.env.RESEND_API_KEY || !process.env.RESEND_FROM_EMAIL)) {
-      return NextResponse.json({error:"Email delivery for existing accounts is not configured. Configure RESEND_API_KEY and RESEND_FROM_EMAIL before inviting an existing NBJCreative Hub user."},{status:503});
-    }
-
+    const existingAccount = Boolean(inviteeId);
+    // New accounts still receive Supabase's normal Auth invitation email.
     if (!inviteeId) {
       const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://nbjcreative-hub.onrender.com";
       const {data,error} = await admin.auth.admin.inviteUserByEmail(email,{redirectTo:siteUrl.replace(/\/$/,"")+"/account?next=/business/team"});
-      if (error || !data.user) return NextResponse.json({error:"Supabase could not send the invitation. Check the Auth email/SMTP configuration and try again."},{status:502});
+      if (error || !data.user) return NextResponse.json({error:"Supabase could not send the account invitation. Check the Auth email/SMTP configuration and try again."},{status:502});
       inviteeId = data.user.id;
-    } else if (process.env.RESEND_API_KEY && process.env.RESEND_FROM_EMAIL) {
-      const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://nbjcreative-hub.onrender.com";
-      const emailResponse = await fetch("https://api.resend.com/emails",{method:"POST",headers:{Authorization:"Bearer "+process.env.RESEND_API_KEY,"Content-Type":"application/json"},body:JSON.stringify({from:process.env.RESEND_FROM_EMAIL,to:[email],subject:"You have been invited to join a business team on NBJCreative Hub",text:"You have a pending invitation to join "+(await admin.from("business_workspaces").select("business_name").eq("id",workspaceId).single()).data?.business_name+". Sign in to NBJCreative Hub and open Business > Team to accept it: "+siteUrl.replace(/\/$/,"")+"/business/team"})});
-      if (!emailResponse.ok) return NextResponse.json({error:"The invitation email could not be delivered. Check the Resend sender configuration and try again."},{status:502});
     }
-    const {error: insertError} = await admin.from("business_workspace_invitations").insert({workspace_id:workspaceId,email,role,invited_by:user.id,invitee_user_id:inviteeId});
-    if (insertError) return NextResponse.json({error:insertError.code==="23505"?"A pending invitation already exists for this email.":"The invitation could not be saved."},{status:500});
-    return NextResponse.json({ok:true,message:inviteeId ? "Invitation created. The person can accept it after signing in." : "Invitation created."});
+
+    const {data: invitation,error:insertError} = await admin.from("business_workspace_invitations")
+      .insert({workspace_id:workspaceId,email,role,invited_by:user.id,invitee_user_id:inviteeId})
+      .select("id").single();
+    if (insertError || !invitation) return NextResponse.json({error:insertError?.code==="23505"?"A pending invitation already exists for this email.":"The invitation could not be saved."},{status:500});
+
+    const {data: workspace} = await admin.from("business_workspaces").select("business_name").eq("id",workspaceId).maybeSingle();
+    const workspaceName = workspace?.business_name || "A business workspace";
+    const {error:notificationError} = await admin.from("customer_notifications").insert({
+      customer_id:inviteeId,
+      notification_type:"account",
+      title:"Business team invitation",
+      message:workspaceName+" invited you to join as a "+role+". Sign in with "+email+" to review and accept the invitation.",
+      action_url:"/business/team"
+    });
+
+    let emailStatus: "sent"|"skipped"|"failed" = existingAccount && (!process.env.RESEND_API_KEY || !process.env.RESEND_FROM_EMAIL) ? "skipped" : "sent";
+    // Existing accounts can accept from their in-app invitation even when Resend is not configured.
+    if (existingAccount && process.env.RESEND_API_KEY && process.env.RESEND_FROM_EMAIL) {
+      try {
+        const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://nbjcreative-hub.onrender.com";
+        const emailResponse = await fetch("https://api.resend.com/emails",{
+          method:"POST",
+          headers:{Authorization:"Bearer "+process.env.RESEND_API_KEY,"Content-Type":"application/json"},
+          body:JSON.stringify({
+            from:process.env.RESEND_FROM_EMAIL,to:[email],
+            subject:"You have been invited to join a business team on NBJCreative Hub",
+            text:"You have a pending invitation to join "+workspaceName+". Sign in to NBJCreative Hub and open Business > Team to accept it: "+siteUrl.replace(/\/$/,"")+"/business/team"
+          }),
+          cache:"no-store"
+        });
+        emailStatus = emailResponse.ok ? "sent" : "failed";
+      } catch { emailStatus = "failed"; }
+    }
+    const message = notificationError
+      ? "Invitation saved. Share the Business Team page with the invitee so they can accept it."
+      : emailStatus === "sent"
+        ? "Invitation created and notification sent."
+        : emailStatus === "failed"
+          ? "Invitation created and in-app notification sent. Email delivery failed."
+          : "Invitation created. The invitee will see it in their in-app notifications.";
+    return NextResponse.json({ok:true,message,emailStatus,notificationStatus:notificationError?"failed":"sent",invitationId:invitation.id});
   } catch { return NextResponse.json({error:"Unable to create the invitation."},{status:500}); }
 }
 
