@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getPaystackMerchantCountry, isPaystackCurrencySupported } from "@/lib/paystack-currency";
+import { isWorkMilestonePaymentRetryReady } from "@/lib/work-milestone-payment-retry";
 
 export const dynamic = "force-dynamic";
 
@@ -34,7 +35,7 @@ export async function POST(request: Request) {
     if ((earlier || []).some(row => row.status !== "approved")) return NextResponse.json({ error: "Pay and complete earlier milestones before starting this one." }, { status: 409 });
 
     const { data: existing, error: existingError } = await admin.from("work_milestone_payments")
-      .select("id,reference,status,created_at").eq("milestone_id", milestone.id).maybeSingle();
+      .select("id,reference,status,created_at,updated_at").eq("milestone_id", milestone.id).maybeSingle();
     if (existingError) return NextResponse.json({ error: "Could not check milestone payment status." }, { status: 500 });
     if (existing?.status === "paid") return NextResponse.json({ error: "This milestone has already been paid." }, { status: 409 });
     if (existing?.status === "pending") {
@@ -44,8 +45,7 @@ export async function POST(request: Request) {
       if (savedSession?.authorization_url) {
         return NextResponse.json({ authorizationUrl: savedSession.authorization_url, reference: existing.reference, reused: true });
       }
-      const ageMs = Date.now() - new Date(existing.created_at).getTime();
-      if (ageMs < 120000) {
+      if (!isWorkMilestonePaymentRetryReady(existing.updated_at)) {
         return NextResponse.json({ error: "The payment session is still being prepared. Wait briefly, then try again." }, { status: 409 });
       }
     }
@@ -78,7 +78,7 @@ export async function POST(request: Request) {
       if (deleteSessionError) return NextResponse.json({ error: "Could not reset the previous checkout session. Please contact support." }, { status: 503 });
       const query = admin.from("work_milestone_payments").update(paymentRecord).eq("id", existing.id);
       const { data: saved, error: saveError } = existing.status === "pending"
-        ? await query.eq("status", "pending").lt("created_at", new Date(Date.now() - 120000).toISOString()).select("id").maybeSingle()
+        ? await query.eq("status", "pending").lt("updated_at", new Date(Date.now() - 120000).toISOString()).select("id").maybeSingle()
         : await query.eq("status", "failed").select("id").maybeSingle();
       if (saveError) return NextResponse.json({ error: "Could not reset the failed payment attempt." }, { status: 500 });
       if (!saved) return NextResponse.json({ error: "Another request is already preparing this milestone payment. Refresh and try again." }, { status: 409 });
