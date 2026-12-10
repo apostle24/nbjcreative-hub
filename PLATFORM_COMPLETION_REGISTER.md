@@ -1086,3 +1086,37 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 - PR #60 CI run `48622762912` completed successfully: dependency installation, automated tests, TypeScript check and production build passed.
 - PR #60 remains open and draft; no merge or deployment occurred.
 - The latest completion-register documentation commit is `a4958f5c703a66065a96e7d74bfbb08e3d4ad165`; its Render documentation-only deployment was `dep-dcdfe5fb9u1s73b19jp0`, still `build_in_progress` at the last status check. Do not treat this as an application release.
+
+
+## Vendor and Business isolated acceptance follow-up — 2026-12-10
+
+**Validation environment**
+- All new test records below were created only in the separate validation project `xuhqtnubspmferixuzxh`. Production project `bawlacbsqcbylisjvmwp` was not modified.
+- Test identities remain synthetic `.invalid` SQL-only identities without usable password credentials. These checks are not authenticated browser/API end-to-end tests.
+
+**Vendor Centre follow-up**
+- Confirmed the validation project's `service-deliverables` bucket exists, is private, has a 50 MiB limit and restricts allowed MIME types.
+- Inspected the vendor upload and customer download route source: upload uses the private bucket and records metadata only after upload; the customer download route independently checks customer ownership and paid order state before issuing a 60-second signed URL.
+- Actual file upload, object existence, signed URL generation and customer download were not executed because this environment does not currently provide a connected Storage object upload/download action or usable authenticated test session. This remains unverified.
+- A synthetic GHS 50 vendor payout request was advanced from pending to approved in validation and records the synthetic platform administrator as reviewer. It remains approved, not paid. No external transfer was made. The admin PATCH route source was checked: it uses platform-admin authorization, compare-and-set status updates, requires approval before paid, and requires explicit external-transfer confirmation before marking paid.
+- **Physical customer receipt confirmation is not implemented in the inspected order journey.** The customer order API selects delivery status/tracking and `delivered_at`; the customer order page displays these values but contains no receipt-confirmation action. The `order_items` schema has no customer-received timestamp/actor field and no customer receipt RPC was found. Vendor marking an item delivered is therefore not equivalent to customer confirming receipt. This is a concrete feature gap to scope and implement additively before calling the physical delivery journey complete.
+- Do not change the existing Marketplace checkout or Paystack configuration while addressing this gap.
+
+**NBJ Business follow-up**
+- Created and accepted two synthetic invitations in validation, matching the signed-in test user's exact email, expiry and pending status. The acceptance sequence created membership in two separate workspaces, with the invited roles `member` and `manager`.
+- Created a synthetic GHS 500 monthly budget, recorded a GHS 75 expense, then voided the test transaction. The void action retained the record and timestamped it as voided.
+- The synthetic member now belongs to two workspaces in the database. This confirms membership data can represent multi-workspace membership; it does not prove that every Business page uses a consistent active-workspace selector. UI/context consistency remains outstanding.
+- These are database-level state transition tests. The invitation API's signed-in email matching, owner/admin invitation creation, browser session flow, role-based RLS reads/writes and finance UI actions still need authenticated API/browser verification. No real invitation email was sent.
+
+**Updated acceptance classification**
+- **Passed in isolated database:** vendor payout pending → approved with reviewer attribution; business invitation pending → accepted with matching synthetic identity; multi-workspace membership rows; budget create; finance transaction create → voided.
+- **Confirmed configuration/source only:** private service-deliverables bucket settings and route-level ownership/paid-order checks.
+- **Not yet verified:** actual private object upload/download and signed URL; physical customer receipt confirmation (feature absent in inspected implementation); payout admin route over authenticated HTTP; real two-account browser journeys; notification/email delivery; consistent multi-workspace UI selection.
+- **Production/deployment:** no production database or application changes; no real payment, refund, payout transfer or email; no PR merged and no application release.
+
+**Next sequence**
+1. Scope an additive physical-order customer receipt confirmation flow (customer-owned paid physical item, delivered-only transition, audit timestamp/actor, idempotent response, mixed-order recalculation, customer UI/API and tests).
+2. Provision a safe authenticated validation app/test login surface and complete the private deliverable upload/download and admin payout HTTP journeys.
+3. Continue Business UI/API multi-workspace selector consistency checks and authenticated finance/invitation flows.
+4. Continue Work retry concurrency stress test.
+5. Keep all changes in reviewed draft PRs and validation only until explicit production rollout approval.
