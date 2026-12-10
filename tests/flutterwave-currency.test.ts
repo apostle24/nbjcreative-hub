@@ -12,11 +12,12 @@ describe("Flutterwave merchant currency allowlist", () => {
   });
 
   it("requires both a server secret and an explicit currency allowlist entry", () => {
-    expect(isFlutterwaveCurrencyEnabled("USD", "USD,GBP", "test-secret")).toBe(true);
-    expect(isFlutterwaveCurrencyEnabled("gbp", "USD,GBP", "test-secret")).toBe(true);
-    expect(isFlutterwaveCurrencyEnabled("EUR", "USD,GBP", "test-secret")).toBe(false);
-    expect(isFlutterwaveCurrencyEnabled("USD", "USD,GBP", "")).toBe(false);
-    expect(isFlutterwaveCurrencyEnabled("USD", "USD,GBP", undefined)).toBe(false);
+    expect(isFlutterwaveCurrencyEnabled("USD", "USD,GBP", "test-secret", "test-webhook-hash")).toBe(true);
+    expect(isFlutterwaveCurrencyEnabled("gbp", "USD,GBP", "test-secret", "test-webhook-hash")).toBe(true);
+    expect(isFlutterwaveCurrencyEnabled("EUR", "USD,GBP", "test-secret", "test-webhook-hash")).toBe(false);
+    expect(isFlutterwaveCurrencyEnabled("USD", "USD,GBP", "", "test-webhook-hash")).toBe(false);
+    expect(isFlutterwaveCurrencyEnabled("USD", "USD,GBP", "test-secret", "")).toBe(false);
+    expect(isFlutterwaveCurrencyEnabled("USD", "USD,GBP", undefined, "test-webhook-hash")).toBe(false);
   });
 
   it("rejects malformed currency codes and empty configuration", () => {
