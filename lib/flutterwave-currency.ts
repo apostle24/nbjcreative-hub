@@ -17,10 +17,11 @@ export function getFlutterwaveEnabledCurrencies(
 export function isFlutterwaveCurrencyEnabled(
   currency: string | null | undefined,
   configured: string | undefined = process.env.FLW_ENABLED_CURRENCIES,
-  secretKey: string | undefined = process.env.FLW_SECRET_KEY
+  secretKey: string | undefined = process.env.FLW_SECRET_KEY,
+  secretHash: string | undefined = process.env.FLW_SECRET_HASH
 ): boolean {
   const normalized = (currency || "").trim().toUpperCase();
-  return Boolean(secretKey?.trim()) &&
+  return Boolean(secretKey?.trim()) && Boolean(secretHash?.trim()) &&
     CURRENCY_CODE.test(normalized) &&
     getFlutterwaveEnabledCurrencies(configured).includes(normalized);
 }
