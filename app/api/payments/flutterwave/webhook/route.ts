@@ -16,7 +16,7 @@ export async function POST(request: Request) {
   try { event = JSON.parse(rawBody.toString("utf8")); }
   catch { return NextResponse.json({ error: "Invalid webhook payload." }, { status: 400 }); }
 
-  if (event?.type !== "charge.completed" || !event?.data?.id) {
+  if (event?.type !== "charge.completed" || !event?.data?.id || !["successful", "succeeded"].includes(String(event?.data?.status || "").toLowerCase())) {
     return NextResponse.json({ received: true, ignored: true });
   }
 
