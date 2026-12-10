@@ -276,7 +276,7 @@ This section is the current audit baseline and supersedes older status notes whe
 ### Audit evidence and current deployment
 
 - Reviewed the current GitHub source tree, 37 API route handlers, key module pages, payment and fulfilment functions, live Supabase schema/data, Supabase security/performance advisors, Render service configuration, environment-variable names, deployment history and CI.
-- Current main application commit: `562170030e8aff7ecec544b395c53b3ea7b90922` (Render deployment `dep-dcdclldiufvc73fhtrqg` is **LIVE**).
+- Current main application commit: `233eaa281be64a83012af7e90218efbff93eca10` (Render deployment `dep-dcdcnlt9fdbs73f7tul0` is **LIVE**).
 - The Paystack webhook signature fallback correction and the country-aware Paystack currency guards are merged and **LIVE on Render**.
 - Dependency remediation is also merged and **LIVE on Render**: Vitest 5.1.2 and PostCSS 8.5.34 (including Next.js's nested PostCSS override). The latest full and production-only npm audits both report **zero vulnerabilities**.
 - CI passed automated tests, TypeScript checking and the production build. The CI workflow now reports full and production-only dependency audits.
@@ -316,7 +316,7 @@ This section is the current audit baseline and supersedes older status notes whe
 #### NBJ Business
 
 - Live data shows 2 active business workspaces and 7 enquiries (6 new and 1 in progress).
-- Business profile, enquiry, team, finance, opportunities and connections screens/schema are present and linked from the Business workspace. Opportunities and connections currently have no records, so those journeys have not yet been exercised with real participants.
+- Business profile, enquiry, team, finance, opportunities and connections screens/schema are present and linked from the Business workspace. Database notifications now alert workspace owners/admins/managers about opportunity responses and incoming connection requests, and notify respondents when their opportunity response is reviewed and connection request senders when requests are accepted/declined. Opportunities and connections currently have no records, so those journeys have not yet been exercised with real participants.
 - Public enquiry abuse protection exists. Email notification code is present, but real email delivery is not configured.
 
 #### Admin Centre
@@ -351,6 +351,7 @@ This section is the current audit baseline and supersedes older status notes whe
 
 ### Verified platform update — 10 December 2026
 
+- Added migration `0095_business_growth_notifications`; database triggers are applied and the notification feature is deployed live in commit `233eaa281be64a83012af7e90218efbff93eca10` (deployment `dep-dcdcnlt9fdbs73f7tul0`). No test opportunity, response, connection or notification data was left in production.
 - Added a lightweight public `/api/health` process endpoint and deployed it live as commit `562170030e8aff7ecec544b395c53b3ea7b90922` (deployment `dep-dcdclldiufvc73fhtrqg`). The Render service Health Check Path remains unset; set it to `/api/health` in the Render service settings. The endpoint confirms the web process responds and does not claim database/provider health.
 - Admin Centre user directory merged and deployed live: commit `e94cc6fae25a10ce4b383c3c8015dc3931dfcda8`, deployment `dep-dcdbqdm7bikc73bvng0g`.
 - Financial audit trail extended to Marketplace refund requests and settlement reconciliation; migration `0094_marketplace_refund_audit_events` is applied and deployment `dep-dcdboimc6qcc73d8jbe0` is live.
