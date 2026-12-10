@@ -663,3 +663,72 @@ The one active enrolment belongs to the free GHS 0.00 course; the USD 66.75 cour
 **Conclusion:** the Academy learning foundation remains intact. Its paid-course and instructor-finance architecture is implemented in source, but the current live data contains no paid Academy transactions or earnings, so the commercial finance journey remains unproven by production records. No rebuild or production change is justified by this audit alone.
 
 **Next audit area:** continue with the shared platform admin/financial operations and production-readiness review, keeping the existing Marketplace Paystack checkout and Academy learning module intact.
+
+
+## Shared platform administration and production-readiness audit — 2026-12-10
+
+**Audit scope:** Admin Centre route inventory and authorization; platform-owner identity alignment; financial audit trail and refund/payout controls; live admin/financial records; Render deployment, service configuration, environment-variable key presence, logs/metrics; CI and test baseline.
+
+**Change boundary:** read-only repository, Render and live Supabase inspection. No application code, database rows, migrations, RLS policies, grants, secrets, roles, payment settings or Render service settings were changed.
+
+### Admin Centre — implemented and verified in source
+
+- Existing Admin Centre pages/routes are present for the dashboard, product moderation, vendor review, Marketplace refunds, vendor payouts, Work freelancer payouts, Academy finance, Work employer verification, support, platform users and financial audit logs.
+- Shared `requirePlatformAdmin()` checks a valid Supabase session, the single configured platform-owner email identity, and a matching `profiles.role = 'admin'` record before privileged API routes use the service-role client.
+- Middleware also protects `/admin` and `/api/admin` using the same single-owner email allowlist. The dashboard itself checks both the owner identity and database admin role.
+- Live database comparison confirmed exactly one admin profile matching the configured platform-owner identity. Current profile role totals: 1 admin and 3 customer profiles. No identity mismatch was found; no role or allowlist change is indicated.
+- The platform user directory at `/admin/users` is read-only: it lists accounts, email confirmation, status and sign-in history. It does not currently provide user-role changes or suspension actions. Do not treat it as a user-management console.
+- A dedicated disputes console and consolidated cross-module reporting dashboard are not present in the inspected Admin Centre route inventory. Existing refunds and support pages remain separate operational tools.
+
+### Financial audit trail — installed and protected
+
+- Live Supabase migration ledger contains 28 entries; the latest entries include `platform_financial_audit_logs` and `marketplace_refund_audit_events`.
+- Live triggers are installed for vendor payout requests, Work freelancer payout requests, vendor payout-method changes, Work freelancer payout-method changes, and Marketplace refund requests.
+- `platform_audit_logs` has RLS enabled and no direct anon/authenticated table grants. Admin retrieval is server-side and gated by `requirePlatformAdmin()`.
+- The audit page supports event filtering for vendor payouts, Work payouts, payout-destination changes and Marketplace refunds. Its event list is read-only.
+- Current live `platform_audit_logs` row count is 0. This is consistent with the current live counts of 0 vendor payout requests, 0 Work freelancer payout requests and 0 Marketplace refund requests, and the previously observed 0 saved vendor payout destinations. It means the audit trail has no events to display yet; it does not mean the triggers or page are absent.
+- Audit coverage is financial-event-focused. It is not a complete log of every administrator action or every platform user action.
+
+### Refunds and payout operations — implemented, not end-to-end proven
+
+- Marketplace refund admin route is Paystack-specific, checks the platform-admin gate, rechecks seller payout/settlement conflicts, claims a refund request before calling Paystack, uses a stable refund reference to avoid blind duplicate retries, and finalizes the refund through the database RPC. The database trigger records refund request/status/settlement-reconciliation events.
+- Vendor and Work payout decisions require explicit confirmation that the external transfer has already happened before marking paid. Vendor payout updates use a conditional status update; Work and Academy payout decisions use their database finance functions.
+- Academy payout details are masked in the admin response unless the request has been approved. The actual external bank/mobile-money transfer remains manual; the application does not send funds itself.
+- Current live counts: Marketplace refund requests 0; vendor payout requests 0; Work freelancer payout requests 0; Academy instructor payout requests 0. No refund, payout approval, payout settlement or cross-module reconciliation was executed in this audit.
+- The separate customer refund request journey and admin refund settlement remain acceptance-test items. The absence of a refund request is not evidence of a broken admin refund page.
+
+### Production service and deployment
+
+- Latest documentation commit `e0ecec2786122797d882daf65eb5042146e6836f` is confirmed **live** on Render (deployment `dep-dcde3cmtlv9c73ejt9cg`). The service started successfully and reported ready in the Render logs.
+- Render service is active on the free plan, Frankfurt region, one instance, with automatic deploys from `main`.
+- Render Health Check Path is currently blank. The repository contains `/api/health` for process-level health and `/api/health/supabase` for a database query check, but the Render service has not been configured to use a health-check path. The simple process endpoint does not prove Paystack, email or database health.
+- Render service-level environment-variable key listing includes the existing Supabase and Paystack keys, including `PAYSTACK_SECRET_KEY` and `PAYSTACK_MERCHANT_COUNTRY`. It does not include `PAYSTACK_WEBHOOK_SECRET`, `RESEND_API_KEY` or `RESEND_FROM_EMAIL`. This check read key names only and did not expose secret values. Existing Paystack webhook compatibility and transactional-email limitations remain as previously recorded; no provider setting was changed.
+- Render log query returned no application warning/error entries and no HTTP 5xx request entries in the available queried window. Render metrics returned no HTTP request/latency or CPU time-series points in that query, and only a single memory sample. This is insufficient to establish sustained uptime or performance.
+- A direct web fetch of the health URLs was not available through the web inspection channel; therefore no independent external HTTP response is claimed from that attempt.
+
+### Automated checks and test baseline
+
+- `package.json` contains `test` (Vitest), `typecheck` and `build` scripts, plus a lint script.
+- The CI workflow runs automated tests, TypeScript checking and a production build, and reports dependency advisories. Lint is not currently a CI step.
+- The seven existing test files cover Paystack currency/webhook signatures, Flutterwave helper currency/webhook signatures, product downloads, setup and vendor review. Flutterwave test/helper presence does not mean Flutterwave is configured or active.
+- GitHub Actions CI for commit `e0ecec2786122797d882daf65eb5042146e6836f` completed successfully (run 48604985916). This confirms the workflow's tests, typecheck and build passed for that commit; it does not replace live role-based acceptance tests.
+- The Render build command is `npm install && npm run build`. A committed npm lockfile was not identified in the current repository baseline; reproducible dependency installation remains a hardening item.
+
+### Classification and outstanding work
+
+**Working / verified:** admin identity gates are aligned with the one live owner admin profile; existing Admin Centre route families are present; financial audit triggers and access restrictions are installed; latest CI passed; latest Render deployment is live.
+
+**Implemented but not end-to-end tested:** customer refund submission through Paystack refund completion; vendor/Work/Academy payout requests through admin decision and actual external settlement; audit-event display after a real event; admin operational workflows across separate customer/vendor/employer/instructor accounts.
+
+**Outstanding production-readiness items:**
+1. Configure Render health-check path to `/api/health` after confirming the endpoint response in the live browser; separately monitor database/provider health rather than treating process health as full health.
+2. Decide and configure the Paystack webhook signing-secret transition deliberately; do not rotate/remove the existing key until the deployed webhook verification path is confirmed.
+3. Configure a verified sender/domain and approved transactional-email provider before claiming email alerts are active.
+4. Add/confirm monitoring, alerting, backup and recovery procedures; current log/metrics evidence is not sufficient for an uptime claim.
+5. Add a committed dependency lockfile and include lint in CI after verifying the current lint command is compatible with the installed Next.js version.
+6. Execute controlled, separately-accounted role-based acceptance tests for refunds, payout, admin review, audit events and account boundaries. Do not create real charges or send real payouts without explicit approval.
+7. Decide whether user-role administration, a disputes console and consolidated cross-module reporting are launch requirements; current user directory is read-only and should not be rebuilt.
+
+**Conclusion:** The existing Admin Centre and financial audit foundations are present, the configured owner identity matches the live admin role, and the latest application deployment and CI run are successful. The most concrete production-readiness gaps are the unset Render health-check path, absent webhook signing-secret and transactional-email keys, limited observability evidence, missing lockfile, and unexecuted live financial acceptance journeys. No rebuild or production mutation is justified by this read-only audit alone.
+
+**Next audit focus:** complete the remaining shared launch-hardening checks and consolidate the outstanding role-based acceptance checklist. Preserve the existing Marketplace Paystack checkout, Vendor Centre, Work, Academy learning and Business workflows.
