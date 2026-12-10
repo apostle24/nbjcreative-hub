@@ -141,7 +141,7 @@ Before implementing a new feature, inspect the existing code, database schema, R
 - Vendor payout requests reserve balances while pending/approved/paid. External transfers are manual and an admin explicitly confirms the transfer before marking a request paid.
 
 **Correction / integrity risks requiring a planned fix**
-- The vendor earnings and payout-balance functions in migrations 0014/0015 still join `order_items` to the current `products.vendor_id`, instead of using the purchase-time `order_items.vendor_id` snapshot. This can omit earnings if a product is deleted and misattribute historic sales after a product changes owner. The seller order listing was corrected in migration 0046, but the earnings functions were not.
+- **Resolved in the live database:** `get_vendor_earnings()` and `request_vendor_payout()` use the purchase-time `order_items.vendor_id` snapshot (migration 0061). The live function definitions were inspected on 10 December 2026 and both use `oi.vendor_id`; the earlier warning in this register was stale and must not be treated as an open defect.
 - The Marketplace admin payout PATCH route reads the current status and then updates the row in a separate request. It does not include the prior status in the update condition or use an atomic locked database function. Concurrent admin decisions can race. Replace with an atomic conditional transition, retaining the external-transfer confirmation requirement.
 - No complete buyer-facing returns/refunds/disputes workflow was found in the inspected Marketplace routes and migrations. The existence of a refunded payment enum/status is not a refund workflow.
 - Multi-vendor physical fulfilment, payment failure/retry and webhook replay, and full delivery acceptance remain live-test requirements.
@@ -323,7 +323,7 @@ This section is the current audit baseline and supersedes older status notes whe
 
 - The live owner identity passes both administrator gates: the platform owner email allowlist and `profiles.role = 'admin'`.
 - Admin pages/routes exist for product management, vendor review, Work employer verification, vendor payouts, Work freelancer payouts, refunds, product reviews, support and Academy finance. Vendor and Work payout decisions record administrator attribution and require confirmation of external transfers before marking requests paid.
-- No dedicated platform-wide user/role management screen, unified audit trail, disputes console or cross-module reporting dashboard was found in the current Admin Centre. Decide which of these are required for the first public release rather than expanding scope without a decision.
+- **Now implemented and live:** a read-only platform user directory at `/admin/users` (search, role/status filters, pagination, email confirmation and sign-in history); a protected financial audit trail at `/admin/audit-logs` covering vendor and freelancer payout requests, administrator decisions, payout-destination changes and Marketplace refund events. These are read-only oversight tools; they do not manage user roles or initiate payments. A dedicated disputes console and cross-module reporting dashboard remain unbuilt and should be evaluated against launch needs.
 
 #### Notifications and support
 
@@ -348,6 +348,14 @@ This section is the current audit baseline and supersedes older status notes whe
 - Resend integration hooks exist for business enquiries and team invitations, but real transactional email requires a verified sender/domain and the missing environment variables.
 - No OpenAI, Gemini or other AI integration was found in the repository or current Render environment. NBJ Intelligence remains future work, not a completed feature.
 - The repository does not currently commit an npm lockfile. The current audit is clean, but dependency resolution is not fully reproducible across future installs; add and maintain a lockfile as a separate hardening task.
+
+### Verified platform update — 10 December 2026
+
+- Admin Centre user directory merged and deployed live: commit `e94cc6fae25a10ce4b383c3c8015dc3931dfcda8`, deployment `dep-dcdbqdm7bikc73bvng0g`.
+- Financial audit trail extended to Marketplace refund requests and settlement reconciliation; migration `0094_marketplace_refund_audit_events` is applied and deployment `dep-dcdboimc6qcc73d8jbe0` is live.
+- Existing-account Business team invitations now create an in-app account notification and can be accepted without Resend being configured. New-account invitations still rely on Supabase Auth email; optional Resend delivery is used when configured. Deployment `dep-dcdbmhm7bikc73bvf25g` is live.
+- Vendor earnings and payout functions were inspected in the live database: both use the purchase-time seller snapshot from `order_items.vendor_id`. The earlier warning about joining current products was outdated.
+- Live Vendor Centre snapshot: 2 approved seller profiles; the `josh` store owns 4 published products and the `NB` store owns none; 0 saved payout methods and 0 payout requests. Do not create or alter a payout destination on the seller's behalf. A controlled payout acceptance test requires the owner to save a real destination and authorize the small-value transfer.
 
 ### Fixed in this audit
 
