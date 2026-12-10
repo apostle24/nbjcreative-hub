@@ -7,9 +7,7 @@ export const dynamic = "force-dynamic";
 
 function siteOrigin(request: Request) {
   const configured = process.env.NEXT_PUBLIC_SITE_URL?.trim();
-  const host = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
-  const proto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() || "https";
-  return configured || (host ? proto + "://" + host : "https://nbjcreative-hub.onrender.com");
+  return configured || "https://nbjcreative-hub.onrender.com";
 }
 
 export async function POST(request: Request) {
@@ -82,7 +80,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "A payment session is already being prepared. Please try again shortly." }, { status: 409 });
     }
 
-    const response = await fetch("https://api.flutterwave.com/v3/payments", {
+    let response: Response;
+    try {
+      response = await fetch("https://api.flutterwave.com/v3/payments", {
       method: "POST",
       headers: { Authorization: "Bearer " + secret, "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -98,8 +98,17 @@ export async function POST(request: Request) {
         meta: { order_reference: order.reference, order_id: order.id, customer_id: user.id }
       }),
       cache: "no-store"
-    });
-    const result = await response.json();
+      });
+    } catch {
+      await admin.from("marketplace_payment_attempts").update({ status: "failed", updated_at: new Date().toISOString() }).eq("tx_ref", txRef);
+      return NextResponse.json({ error: "Flutterwave could not be reached. Please try again." }, { status: 502 });
+    }
+    let result: any;
+    try { result = await response.json(); }
+    catch {
+      await admin.from("marketplace_payment_attempts").update({ status: "failed", updated_at: new Date().toISOString() }).eq("tx_ref", txRef);
+      return NextResponse.json({ error: "Flutterwave returned an unreadable checkout response. Please try again." }, { status: 502 });
+    }
     const checkoutUrl = result?.data?.link;
     if (!response.ok || result?.status !== "success" || typeof checkoutUrl !== "string" || !checkoutUrl.startsWith("https://")) {
       await admin.from("marketplace_payment_attempts").update({ status: "failed", updated_at: new Date().toISOString() }).eq("tx_ref", txRef);
@@ -108,7 +117,10 @@ export async function POST(request: Request) {
 
     const { error: saveError } = await admin.from("marketplace_payment_attempts")
       .update({ checkout_url: checkoutUrl, updated_at: new Date().toISOString() }).eq("tx_ref", txRef);
-    if (saveError) return NextResponse.json({ error: "Checkout was created but could not be saved. Contact support before paying again." }, { status: 503 });
+    if (saveError) {
+      await admin.from("marketplace_payment_attempts").update({ status: "failed", updated_at: new Date().toISOString() }).eq("tx_ref", txRef);
+      return NextResponse.json({ error: "Checkout was created but could not be saved. Contact support before paying again." }, { status: 503 });
+    }
     return NextResponse.json({ authorizationUrl: checkoutUrl, reference: txRef });
   } catch {
     return NextResponse.json({ error: "Unable to start Flutterwave checkout. Please try again." }, { status: 500 });
