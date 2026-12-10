@@ -188,7 +188,7 @@ begin
 
   return query select v_order.id, v_order.reference, v_already_paid, v_entitlements;
 end;
-$function$
+$function$;
 
 revoke all on function public.fulfill_marketplace_payment(text,text,text,text,bigint,text,jsonb) from public, anon, authenticated;
 grant execute on function public.fulfill_marketplace_payment(text,text,text,text,bigint,text,jsonb) to service_role;
