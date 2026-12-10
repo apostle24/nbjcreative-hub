@@ -796,3 +796,21 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 **Current classification:** The empty-course enrolment gap is confirmed and a focused, isolated correction is under CI review. The Academy completion-status lifecycle needs coordinated design. Marketplace Paystack remains owner-confirmed working and is not being rebuilt. Work, Vendor payouts, Academy paid finance and Business cross-account journeys are implemented in source but remain unproven end-to-end by current live records.
 
 **Next action:** Complete CI on PR #55, review the migration separately, then perform controlled role-based acceptance testing in a safe test environment. Continue module-by-module integration review without reopening or rebuilding already working features.
+
+
+## Academy readiness PR migration review — 2026-12-10
+
+**Review scope:** Static review of all seven files in draft PR #55, with particular attention to the database migration, privilege boundaries, course-readiness checks, and the rollout dependency.
+
+- PR #55 (`Protect Academy enrolment from empty courses`) remains open and draft. Its current head is `4bf6c1427973e62d397d62c8489470daa1963ad1`; GitHub reports the branch as mergeable with a clean merge state.
+- The current head's CI run `48613225831` completed successfully. The workflow covers dependency installation, automated tests, TypeScript checking and production build.
+- The readiness RPCs return only boolean readiness/course IDs for published courses (or the signed-in instructor's own course in the single-course check). The migration uses schema-qualified objects and an empty `search_path` for its SECURITY DEFINER functions.
+- The free-enrolment policy calls the readiness function. The paid checkout route independently counts lessons server-side before creating a payment transaction. Database triggers protect publication and prevent deleting the final lesson from a published or enrolled course.
+- Static review did not identify a clear cross-account data exposure in the readiness functions. This is not a substitute for executing the migration and testing its RLS/trigger behavior against a disposable database.
+- The new unit test covers the lesson-count helper only. It does not exercise PostgreSQL policy behavior, trigger execution, cascade deletion, or concurrent lesson deletion/publication. Those remain required migration/integration acceptance checks.
+- Migration `0096_academy_course_readiness_guards.sql` remains unapplied. PR #55 remains draft and has not been merged or deployed. Do not deploy the application changes before the migration is applied in the agreed safe environment.
+- No production data, migration ledger, RLS policy, payment setting, Academy content, Marketplace checkout, or Render service configuration was changed during this review.
+
+**Classification:** Static migration review completed; CI passed; database-level behavior and authenticated student/instructor acceptance remain unverified. The correction is prepared but not released.
+
+**Next action:** Validate the migration in a disposable/staging Supabase project, including empty-course publication, free-enrolment denial, paid-checkout denial, final-lesson deletion (including section cascade), and concurrent changes. Then complete role-based Academy acceptance before considering production rollout. Continue the agreed Work/Vendor/Business acceptance review without rebuilding existing features.
