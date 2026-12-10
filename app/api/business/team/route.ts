@@ -99,7 +99,7 @@ export async function POST(request: Request) {
     const workspaceName = workspace?.business_name || "A business workspace";
     const {error:notificationError} = await admin.from("customer_notifications").insert({
       customer_id:inviteeId,
-      notification_type:"business_team_invitation",
+      notification_type:"account",
       title:"Business team invitation",
       message:workspaceName+" invited you to join as a "+role+". Sign in with "+email+" to review and accept the invitation.",
       action_url:"/business/team"
