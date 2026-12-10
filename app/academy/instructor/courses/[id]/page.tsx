@@ -86,7 +86,7 @@ export default function CurriculumBuilderPage() {
     if (!window.confirm("Delete this section and all its lessons?")) return;
     setBusy(true); setError(""); setNotice("");
     const { error: deleteError } = await createClient().from("academy_sections").delete().eq("id", section.id);
-    if (deleteError) setError(deleteError.message.includes("last lesson")
+    if (deleteError) setError(deleteError.message.includes("final lesson")
       ? "This section contains the final lesson for a published or enrolled course. Add another lesson or unpublish the course before deleting it."
       : "Couldn't delete this section. Please refresh and try again.");
     else { setNotice("Section deleted."); await loadCurriculum(); }
