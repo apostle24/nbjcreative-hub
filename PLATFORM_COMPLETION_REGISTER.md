@@ -872,3 +872,11 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 - **Deployment:** no application code or database migration deployed to production.
 
 **Next action:** wait for PR #55 CI to finish, review the final migration against production schema/grants, then continue the agreed Work, Vendor and Business role-based acceptance review. Do not merge/deploy PR #55 or apply its migration to production until the migration and rollout are explicitly approved.
+
+
+### CI completion addendum — 2026-12-10
+
+- Follow-up check confirms PR #55 head `608a886537094797d7a66468003686c0a095867b` completed CI run `48616349208` successfully.
+- Dependency installation, automated tests, TypeScript checking and production build all completed successfully.
+- This closes the CI-pending item above. It does not change the remaining database concurrency, full-schema, authenticated browser acceptance or production rollout gates.
+- PR #55 remains draft, unmerged and undeployed; its migration remains applied only in the separate validation project.
