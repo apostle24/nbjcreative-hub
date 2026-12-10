@@ -71,8 +71,8 @@ begin
     end if;
   elsif tg_table_name = 'business_connections' then
     if tg_op = 'INSERT' then
-      select owner_id, business_name
-        into v_workspace_id, v_business_name
+      select business_name
+        into v_business_name
       from public.business_workspaces
       where id = new.target_workspace_id;
 
@@ -102,8 +102,8 @@ begin
       and new.status in ('accepted','declined')
     then
       v_status_label := case new.status when 'accepted' then 'accepted' else 'declined' end;
-      select owner_id, business_name
-        into v_workspace_id, v_business_name
+      select business_name
+        into v_business_name
       from public.business_workspaces
       where id = new.requester_workspace_id;
 
