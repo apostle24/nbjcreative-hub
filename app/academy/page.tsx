@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { BookOpen, GraduationCap, Clock3 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { isAcademyCourseReadyForEnrollment } from "@/lib/academy-course-readiness";
 
 type Course = {
   id: string;
@@ -34,8 +35,41 @@ export default function AcademyPage() {
         .eq("status", "published")
         .order("published_at", { ascending: false });
       if (!active) return;
-      if (queryError) setError("Courses are being prepared. Please check back soon.");
-      else setCourses((data ?? []) as Course[]);
+      if (queryError) {
+        setError("Courses are being prepared. Please check back soon.");
+      } else {
+        const publishedCourses = (data ?? []) as Course[];
+        if (!publishedCourses.length) {
+          setCourses([]);
+        } else {
+          const { data: sectionRows, error: sectionError } = await supabase
+            .from("academy_sections").select("id,course_id")
+            .in("course_id", publishedCourses.map(course => course.id));
+          if (sectionError) {
+            setError("We couldn't verify course content. Please try again shortly.");
+          } else {
+            const sections = sectionRows ?? [];
+            const sectionIds = sections.map(section => section.id);
+            if (!sectionIds.length) {
+              setCourses([]);
+            } else {
+              const { data: lessonRows, error: lessonError } = await supabase
+                .from("academy_lessons").select("id,section_id").in("section_id", sectionIds);
+              if (lessonError) {
+                setError("We couldn't verify course lessons. Please try again shortly.");
+              } else {
+                const courseBySection = new Map(sections.map(section => [section.id, section.course_id]));
+                const readyCourseIds = new Set((lessonRows ?? [])
+                  .map(lesson => courseBySection.get(lesson.section_id))
+                  .filter((courseId): courseId is string => Boolean(courseId)));
+                setCourses(publishedCourses.filter(course =>
+                  readyCourseIds.has(course.id) && isAcademyCourseReadyForEnrollment(1)
+                ));
+              }
+            }
+          }
+        }
+      }
       setLoading(false);
     }
     loadCourses();
