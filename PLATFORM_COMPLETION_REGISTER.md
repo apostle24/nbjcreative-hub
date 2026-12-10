@@ -976,3 +976,44 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 - **Deployment:** no Vendor Centre or Marketplace application/database changes deployed.
 
 **Next action:** continue with the agreed Business workspace/opportunity/connection integration review. Preserve Marketplace Paystack and existing vendor publishing flows.
+
+
+## NBJ Business workspace, enquiry and growth integration review — 2026-12-10
+
+**Review scope**
+- Read-only review of current Business workspace, team, invitation, enquiry, finance, opportunity and connection data; RLS policies; workspace authorization helpers; enquiry submission/rate-limit functions; opportunity/connection notification triggers; and API/page flows for enquiries, team invitations, opportunities and connections.
+- No production workspaces, members, invitations, enquiries, finance records, opportunities, connections, notifications, policies, functions, migrations, secrets or deployment settings were changed.
+
+**Live database snapshot**
+- Business workspaces: 2 active; 2 owner memberships.
+- Customer enquiries: 7 total — 6 new, 1 in progress.
+- Enquiry email notification state: 6 skipped, 1 pending. No rows currently show `sent` in the observed snapshot. This is not proof of email delivery; the current API intentionally records skipped/failed states when mail configuration or delivery is unavailable.
+- Team invitations: 0.
+- Budgets: 0.
+- Business financial transactions: 0.
+- Opportunities: 0.
+- Opportunity responses: 0.
+- Connections: 0.
+- The current database therefore supports a meaningful enquiry inbox test, but has no live opportunity, response, connection or team-invitation records to prove those journeys end-to-end.
+
+**Controls verified**
+- Public enquiry API validates fields, includes a honeypot, hashes the client IP for rate limiting, calls a service-role-only 5-per-15-minute rate-limit RPC, then calls a service-role-only submission RPC that independently checks active/public workspace and persists the enquiry.
+- Enquiry status updates require an authenticated workspace manager via `can_manage_business_workspace`.
+- Enquiry inbox RLS limits reads to workspace managers. Public enquiry insert is not directly exposed by table policy; the server API/RPC owns submission.
+- Workspace authorization helper recognises owner/admin/manager roles; member-read helper is separate. Workspace overview RPC checks authenticated user, manager permission and active workspace before returning workspace-specific published offerings, enquiry totals, paid/pending orders and sales by currency.
+- Team API requires owner/admin for invitations and prevents admins from appointing another admin. Invitation acceptance binds the signed-in email to the pending invitation, checks expiry, upserts membership, then marks the invitation accepted. Pending invitation uniqueness is enforced per workspace and normalized email. Invite emails depend on configured Supabase Auth SMTP/Resend; in-app notification is the fallback.
+- Opportunity RLS restricts create/update/delete to workspace managers; public browse requires published, unexpired opportunities belonging to active public workspaces. Respondents can respond only to published/unexpired opportunities outside their own workspace; a unique (opportunity, respondent user) index prevents duplicate responses.
+- Opportunity/connection notification triggers exist and notify the relevant workspace owner and admin/manager recipients on new responses/connection requests and outcomes.
+- Connection RLS permits managers to request a connection to another active public workspace; only target-side managers can accept/decline and requester-side managers can cancel. A unique unordered workspace-pair index prevents reverse-direction duplicate connection rows.
+- Business finance tables are workspace-scoped: managers can create/update; members can read. No current budgets or finance transactions exist to verify the workflow.
+
+**Outstanding context-selection issue**
+- Some Business pages and the team API select an owned workspace or silently fall back to the earliest membership. In a multi-workspace account, different pages may therefore select different workspaces or select a membership with a role that does not grant the requested action.
+- The live snapshot has only two owner memberships and no user with multiple workspace memberships, so this does not currently affect observed users. It remains a multi-workspace readiness gap; a shared explicit active-workspace selector/context should be implemented before multi-workspace memberships are enabled or relied upon. Do not silently change current workspace data.
+
+**Classification**
+- **Working by source/database review:** workspace-scoped enquiry submission/rate limiting/status management, role-based team invite controls, public opportunity visibility and response rules, connection acceptance/cancellation rules, and notification triggers.
+- **Still outstanding:** two-workspace user acceptance for team invitation/role enforcement; public enquiry → email/in-app delivery → owner response; opportunity publication → external response → owner review → notification; connection request → accept/decline/cancel → notifications; finance transaction/budget create/read/update; explicit multi-workspace selection consistency.
+- **Deployment:** no Business application or production database change deployed.
+
+**Next action:** complete the remaining safe role-based acceptance plan for Work, Vendor and Business using separate test identities. Do not create test opportunities, memberships, transactions, customer enquiries or connections in production merely to simulate acceptance.
