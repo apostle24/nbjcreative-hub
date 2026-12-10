@@ -460,3 +460,33 @@ For every subsequent NBJCreative Hub review or approved correction, append the d
 - Review upload MIME/magic-byte validation and concurrent upload limits as hardening items; this source review did not perform adversarial file testing.
 - No user-facing journey was exercised as part of this source/database audit. No code or database correction was required or applied.
 
+
+
+### NBJ Business growth workflow audit — 2026-12-10
+
+**Scope reviewed:** business opportunity publishing, public opportunity discovery and expressions of interest, business connection requests, response handling, notification triggers, current RLS policies, constraints and live record counts. This was a source/database review only; no application code or production data was changed.
+
+**Implemented and verified in source/live database**
+- Workspace owners/admins/managers can create and manage opportunities. The owner-side page supports publish, pause, close and review/accept/decline of responses.
+- Public opportunity discovery calls `get_public_business_opportunities()`. The live function returns only published, unexpired opportunities belonging to active, public business workspaces.
+- Signed-in users can express interest. The live RLS policy binds the response to `auth.uid()`, requires the opportunity to be published and unexpired, and prevents a member of the opportunity's own workspace from responding. A unique constraint prevents duplicate responses by the same user to the same opportunity.
+- Business connection requests can be initiated by workspace owners/admins/managers and only target active, public workspaces. RLS limits request viewing to workspace participants and permits only the target workspace to accept/decline or the requester workspace to cancel.
+- A unique index on the unordered workspace pair prevents duplicate connection records in either direction.
+- Migration `0095_business_growth_notifications` defines database notifications for new opportunity responses, reviewed/accepted/declined responses, incoming connection requests, and accepted/declined connection requests. It writes to the existing `customer_notifications` table; it does not depend on a separate `business_notifications` table.
+- The relevant live RLS policies and uniqueness indexes are present. No broad access policy change is indicated by this review.
+
+**Fresh live data observed**
+- 2 public business workspaces.
+- 0 business opportunities, 0 opportunity responses and 0 business connections.
+- The absence of records means the complete opportunity/connection journeys have not yet been proven with real participants; it does not mean the features are missing.
+
+**Usability / product decision to retain**
+- The management pages select the owner's workspace or fall back to the first workspace membership with owner/admin/manager role. There is no explicit active-workspace selector on these pages. This is not an observed access-control defect with the current data, but should be revisited if users need to manage multiple workspaces from one account.
+- The connection-pair unique index allows only one connection record for a pair of workspaces, even after a request is declined or cancelled. Confirm whether a later re-request should be allowed before changing this behavior.
+
+**Acceptance still outstanding**
+- Create a controlled opportunity from a test workspace; confirm it appears publicly only while published, active, public and unexpired.
+- Respond from a separate account; confirm the owner receives an in-app notification and can review/accept/decline; confirm the respondent receives the outcome notification.
+- Send a connection request between two separate workspaces; confirm incoming notification, accept/decline permissions and sender notification.
+- No test opportunities, responses or connection records were created during this audit.
+
