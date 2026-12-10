@@ -1156,3 +1156,15 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 - In a transaction against the validation fixture, temporarily changed the delivered physical item to shipped and verified the RPC rejected confirmation; restored the fixture to delivered.
 - Temporarily changed the same order to pending and verified the RPC rejected confirmation; restored the fixture to paid.
 - Both negative tests passed and all fixture state was restored. No production data was touched.
+
+
+### Customer receipt confirmation CI and source review — 2026-12-10
+
+- Latest PR #61 head: `6b86f18e8936db03713fbb0956e5c0ad6384042d`.
+- Latest CI run `48626228011` completed successfully: dependency installation, automated tests, TypeScript check and production build all passed.
+- Reviewed the migration, signed-in API route, customer order-history API and My Orders UI on the feature branch. The order-history query is constrained to the authenticated customer's order IDs; it exposes only the receipt timestamp, not the audit actor ID. The receipt action appears only for paid physical items marked delivered.
+- No PR review threads or submitted reviews were present at the time of review.
+- Isolated SQL/RPC acceptance remains passed as documented above: correct customer succeeds; retry is idempotent; wrong customer, online-service item, unpaid order and non-delivered item are rejected; anon cannot execute the RPC.
+- **Still not verified:** signed-in HTTP/API execution and the actual browser button journey. The validation identities are SQL-only and have no usable login credentials. CI success is not a substitute for this acceptance.
+- PR #61 remains draft, open, unmerged and undeployed. Migration 0103 is sequentially dependent on the earlier pending migrations 0096–0102; do not merge/apply it ahead of those dependencies.
+- No production Supabase project, Render service, Paystack setting, live order or customer record was changed.
