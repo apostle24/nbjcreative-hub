@@ -5,12 +5,12 @@ type FulfillmentResult = { ok: true; orderReference: string; alreadyPaid: boolea
 
 export async function verifyAndFulfillFlutterwaveMarketplacePayment(
   transactionId: string,
-  txRef: string,
+  txRef?: string,
   expectedCustomerId?: string
 ): Promise<FulfillmentResult> {
   const secret = process.env.FLW_SECRET_KEY?.trim();
   if (!secret) return { ok: false, status: 503, error: "Flutterwave verification is not configured." };
-  if (!transactionId || !txRef) return { ok: false, status: 400, error: "Flutterwave transaction details are missing." };
+  if (!transactionId) return { ok: false, status: 400, error: "Flutterwave transaction ID is missing." };
 
   const response = await fetch("https://api.flutterwave.com/v3/transactions/" + encodeURIComponent(transactionId) + "/verify", {
     headers: { Authorization: "Bearer " + secret }, cache: "no-store"
@@ -75,7 +75,7 @@ export async function verifyAndFulfillFlutterwaveMarketplacePayment(
     p_amount_subunits: Math.round(paidAmount * 100),
     p_currency: paidCurrency,
     p_safe_metadata: {
-      tx_ref: txRef,
+      tx_ref: attempt.tx_ref,
       payment_type: "marketplace_order",
       payment_method: typeof payment.payment_type === "string" ? payment.payment_type : null
     }
