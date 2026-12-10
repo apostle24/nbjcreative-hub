@@ -36,6 +36,26 @@ jobs:
       - name: Install dependencies
         run: npm install
 
+      - name: Report dependency advisories
+        run: |
+          npm audit --json > npm-audit.json || true
+          node <<'NODE'
+          const fs = require("node:fs");
+          try {
+            const audit = JSON.parse(fs.readFileSync("npm-audit.json", "utf8"));
+            console.log("npm audit totals:", JSON.stringify(audit.metadata?.vulnerabilities ?? {}));
+            for (const [name, item] of Object.entries(audit.vulnerabilities ?? {})) {
+              const details = (item.via ?? []).map(entry =>
+                typeof entry === "string" ? entry : `${entry.title} [${entry.url}]`
+              ).join("; ");
+              console.log(`${name} | ${item.severity} | affected: ${item.range} | fix: ${JSON.stringify(item.fixAvailable)} | ${details}`);
+            }
+            if (audit.error) console.log("npm audit reported an error:", JSON.stringify(audit.error));
+          } catch (error) {
+            console.log("Could not parse npm audit output:", String(error));
+          }
+          NODE
+
       - name: Run automated tests
         run: npm run test
 
