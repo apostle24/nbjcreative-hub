@@ -276,7 +276,7 @@ This section is the current audit baseline and supersedes older status notes whe
 ### Audit evidence and current deployment
 
 - Reviewed the current GitHub source tree, 37 API route handlers, key module pages, payment and fulfilment functions, live Supabase schema/data, Supabase security/performance advisors, Render service configuration, environment-variable names, deployment history and CI.
-- Current main application commit: `694b53b5934f41e75612cb3a00cd65737ceabb3d` (Render deployment `dep-dcdbg3ec6qcc73d83a20` is **LIVE**).
+- Current main application commit: `562170030e8aff7ecec544b395c53b3ea7b90922` (Render deployment `dep-dcdclldiufvc73fhtrqg` is **LIVE**).
 - The Paystack webhook signature fallback correction and the country-aware Paystack currency guards are merged and **LIVE on Render**.
 - Dependency remediation is also merged and **LIVE on Render**: Vitest 5.1.2 and PostCSS 8.5.34 (including Next.js's nested PostCSS override). The latest full and production-only npm audits both report **zero vulnerabilities**.
 - CI passed automated tests, TypeScript checking and the production build. The CI workflow now reports full and production-only dependency audits.
@@ -316,7 +316,7 @@ This section is the current audit baseline and supersedes older status notes whe
 #### NBJ Business
 
 - Live data shows 2 active business workspaces and 7 enquiries (6 new and 1 in progress).
-- Business profile, enquiry, team, finance, opportunities and connections screens/schema are present. Opportunities and connections currently have no records, so those journeys have not yet been exercised with real participants.
+- Business profile, enquiry, team, finance, opportunities and connections screens/schema are present and linked from the Business workspace. Opportunities and connections currently have no records, so those journeys have not yet been exercised with real participants.
 - Public enquiry abuse protection exists. Email notification code is present, but real email delivery is not configured.
 
 #### Admin Centre
@@ -351,6 +351,7 @@ This section is the current audit baseline and supersedes older status notes whe
 
 ### Verified platform update — 10 December 2026
 
+- Added a lightweight public `/api/health` process endpoint and deployed it live as commit `562170030e8aff7ecec544b395c53b3ea7b90922` (deployment `dep-dcdclldiufvc73fhtrqg`). The Render service Health Check Path remains unset; set it to `/api/health` in the Render service settings. The endpoint confirms the web process responds and does not claim database/provider health.
 - Admin Centre user directory merged and deployed live: commit `e94cc6fae25a10ce4b383c3c8015dc3931dfcda8`, deployment `dep-dcdbqdm7bikc73bvng0g`.
 - Financial audit trail extended to Marketplace refund requests and settlement reconciliation; migration `0094_marketplace_refund_audit_events` is applied and deployment `dep-dcdboimc6qcc73d8jbe0` is live.
 - Existing-account Business team invitations now create an in-app account notification and can be accepted without Resend being configured. New-account invitations still rely on Supabase Auth email; optional Resend delivery is used when configured. Deployment `dep-dcdbmhm7bikc73bvf25g` is live.
@@ -369,7 +370,7 @@ This section is the current audit baseline and supersedes older status notes whe
 2. **Vendor payout readiness:** configure a payout method for the seller account and complete a controlled small-value payout acceptance test; preserve manual-transfer confirmation until a verified transfer integration exists.
 3. **NBJ Work acceptance:** use a dedicated controlled employer/candidate journey to verify offer → candidate response → milestone payment → delivery → employer approval → freelancer earnings → payout request → administrator transfer confirmation. Do not alter the existing offered GHS 10 test engagement.
 4. **Business growth workflows:** exercise opportunities and connections; decide whether CRM/customer follow-up history and sales pipeline are part of the first release.
-5. **Admin completion:** decide whether user/role management, a unified audit trail, disputes and cross-module reporting are launch requirements, then build only the approved gaps.
+5. **Admin completion:** evaluate whether a dedicated disputes console and cross-module reporting are required for launch. The read-only user directory and financial audit trail are already live; do not rebuild them.
 6. **Transactional email:** connect the permanent domain, verify the sender, configure Resend and test enquiry/team invitation delivery.
 7. **AI integration:** scope and implement NBJ Intelligence after the core journeys and provider dependencies are stable.
 8. **Launch hardening:** configure health checks, backups/recovery, monitoring/error reporting, accessibility, mobile/responsive checks, performance, SEO, legal/market readiness and final role-based acceptance.
