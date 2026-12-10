@@ -152,3 +152,69 @@ create trigger academy_course_keep_last_lesson
 before delete on public.academy_lessons
 for each row
 execute function public.prevent_deleting_last_academy_lesson();
+
+
+-- A section DELETE removes its lessons through FK cascade after the section row
+-- is no longer visible to child BEFORE DELETE triggers. Guard the parent delete
+-- directly so a cascade cannot bypass the final-lesson protection.
+create or replace function public.prevent_deleting_last_academy_section()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_course_status text;
+  v_total_lessons integer;
+  v_section_lessons integer;
+  v_has_enrolments boolean;
+begin
+  select c.status
+    into v_course_status
+  from public.academy_courses c
+  where c.id = old.course_id
+  for update;
+
+  if not found then
+    return old;
+  end if;
+
+  select count(*)::integer
+    into v_total_lessons
+  from public.academy_lessons l
+  join public.academy_sections s on s.id = l.section_id
+  where s.course_id = old.course_id;
+
+  select count(*)::integer
+    into v_section_lessons
+  from public.academy_lessons l
+  where l.section_id = old.id;
+
+  select exists (
+    select 1
+    from public.academy_enrollments e
+    where e.course_id = old.course_id
+      and e.status in ('active', 'completed')
+  ) into v_has_enrolments;
+
+  if v_section_lessons > 0
+     and v_total_lessons - v_section_lessons <= 0
+     and (v_course_status = 'published' or v_has_enrolments) then
+    raise exception using
+      errcode = '23514',
+      message = 'Cannot delete the final lesson section of a published or enrolled Academy course.';
+  end if;
+
+  return old;
+end;
+$$;
+
+revoke all on function public.prevent_deleting_last_academy_section() from public;
+
+drop trigger if exists academy_course_keep_last_lesson_section
+  on public.academy_sections;
+
+create trigger academy_course_keep_last_lesson_section
+before delete on public.academy_sections
+for each row
+execute function public.prevent_deleting_last_academy_section();
