@@ -824,3 +824,51 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 - No staging database is currently available to validate the migration's PostgreSQL triggers, RLS behavior, or concurrency. The live production database remains untouched.
 
 **Next required decision:** authorize a safe staging environment (and any quoted cost) before the Academy migration can be exercised. Until then, PR #55 stays draft and unreleased.
+
+
+## Academy readiness migration — isolated database validation and correction — 2026-12-10
+
+**Authorization and environment**
+- User authorized proceeding with a safe validation environment after the Supabase development-branch quote of $0.01344/hour.
+- Supabase development branches are unavailable on the current plan (branching requires Pro or above). No branch was created.
+- Supabase quoted a separate project at $0/month. A separate project, `nbjcreative-hub-academy-validation`, was created in `eu-west-1` (project ref `xuhqtnubspmferixuzxh`). It contains no production data. A minimal Academy schema fixture was created solely to validate the migration logic.
+- The production project `bawlacbsqcbylisjvmwp` was not changed. No live migrations, tables, policies, course rows, enrolments, payments, secrets, or settings were modified.
+
+**Defect found by real database testing**
+- The first migration test showed that direct deletion of the final lesson was blocked, but deleting its containing section could cascade-delete the lessons and bypass the lesson-level trigger. This was a real defect in the first PR draft.
+- Cause: during a cascading delete, the parent section row is no longer visible when the child lesson trigger attempts to look up the course through that section.
+- Correction added a BEFORE DELETE guard on `academy_sections`. It locks the course row, counts course and section lessons, checks active/completed enrolments, and blocks deletion when the section contains the final lessons of a published or enrolled course.
+- The guard still allows deleting a section when another lesson remains in another section.
+
+**Security hardening**
+- Supabase security checks initially flagged the two public SECURITY DEFINER readiness RPCs and three trigger functions.
+- Trigger-only SECURITY DEFINER functions now revoke EXECUTE from PUBLIC, anon and authenticated.
+- Readiness SECURITY DEFINER logic was moved to the non-exposed `private` schema. The public RPC endpoints are SECURITY INVOKER wrappers with explicit grants to anon/authenticated; private internal functions have fixed empty search paths and explicit execute grants.
+- Re-running Supabase security checks on the validation project returned no SECURITY DEFINER execution warnings. Two informational RLS/no-policy findings remain on fixture-only lesson/section tables because the minimal fixture did not recreate their full production read policies. This is not a finding about the production schema.
+
+**Isolated database verification**
+- Empty-course publication rejected by the database trigger.
+- Deleting the final lesson directly from a published course rejected.
+- Deleting the final lesson section with cascading lessons from a published course rejected.
+- Deleting the final lesson section from an enrolled draft course rejected.
+- Deleting one of multiple lessons allowed.
+- Deleting a section while another section retains a lesson allowed.
+- Free enrolment succeeded for a populated published course under the authenticated role.
+- Free enrolment was rejected by RLS for a legacy published empty course.
+- Anonymous readiness calls returned only published course IDs and lesson-readiness booleans; draft course IDs were omitted.
+- The exact updated PR migration was applied successfully to the isolated validation project. This validates the DDL against a representative fixture, not against a full production schema clone. Concurrent transaction stress testing and authenticated browser journeys remain outstanding.
+
+**Current PR and CI**
+- PR #55 remains open and draft: https://github.com/apostle24/nbjcreative-hub/pull/55
+- Latest PR head: `608a886537094797d7a66468003686c0a095867b`.
+- Latest CI run `48616349208`: automated tests, TypeScript check and dependency install completed successfully; production build was still running at the last check. Do not label CI fully passed until the run completes successfully.
+- The application code and migration remain unmerged and undeployed. The migration has been applied only to the separate validation project.
+- Marketplace Paystack checkout and existing Academy lessons/certificate UI remain untouched.
+
+**Classification**
+- **Fixed in draft PR:** final-section cascade bypass; direct trigger-function execution exposure; public SECURITY DEFINER readiness endpoints.
+- **Verified in isolated database:** publication, lesson deletion, section cascade, free-enrolment RLS and anonymous readiness checks listed above.
+- **Still outstanding:** full production-schema compatibility review; concurrent delete/publication stress test; CI final result; separate-account browser journey; production migration approval and rollout.
+- **Deployment:** no application code or database migration deployed to production.
+
+**Next action:** wait for PR #55 CI to finish, review the final migration against production schema/grants, then continue the agreed Work, Vendor and Business role-based acceptance review. Do not merge/deploy PR #55 or apply its migration to production until the migration and rollout are explicitly approved.
