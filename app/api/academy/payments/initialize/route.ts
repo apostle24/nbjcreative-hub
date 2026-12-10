@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getPaystackMerchantCountry, isPaystackCurrencySupported } from "@/lib/paystack-currency";
+import { isAcademyCourseReadyForEnrollment } from "@/lib/academy-course-readiness";
 
 export async function POST(request: Request) {
   try {
@@ -22,6 +23,23 @@ export async function POST(request: Request) {
       .select("id,title,slug,price,currency,status")
       .eq("id", courseId).eq("status", "published").maybeSingle();
     if (courseError || !course) return NextResponse.json({ error: "This course is not available for purchase." }, { status: 404 });
+
+    const { data: sections, error: sectionsError } = await admin.from("academy_sections")
+      .select("id").eq("course_id", course.id);
+    if (sectionsError) return NextResponse.json({ error: "We couldn't verify this course curriculum. Please try again." }, { status: 500 });
+    const sectionIds = (sections ?? []).map(section => section.id);
+    let lessonCount = 0;
+    if (sectionIds.length) {
+      const { count, error: lessonsError } = await admin.from("academy_lessons")
+        .select("id", { count: "exact", head: true }).in("section_id", sectionIds);
+      if (lessonsError) return NextResponse.json({ error: "We couldn't verify this course lessons. Please try again." }, { status: 500 });
+      lessonCount = count ?? 0;
+    }
+    if (!isAcademyCourseReadyForEnrollment(lessonCount)) {
+      return NextResponse.json({
+        error: "This course is not ready for enrolment yet. The instructor must add at least one lesson before students can enrol."
+      }, { status: 409 });
+    }
 
     const amount = Number(course.price);
     const currency = String(course.currency || "GHS").trim().toUpperCase();
