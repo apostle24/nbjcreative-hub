@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { BookOpen, GraduationCap, Clock3 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { isAcademyCourseReadyForEnrollment } from "@/lib/academy-course-readiness";
 
 type Course = {
   id: string;
