@@ -81,6 +81,7 @@ export async function POST(request: Request) {
     const {data: pending} = await admin.from("business_workspace_invitations").select("id").eq("workspace_id",workspaceId).eq("email",email).eq("status","pending").maybeSingle();
     if (pending) return NextResponse.json({error:"An invitation for this email is already pending."},{status:409});
 
+    const existingAccount = Boolean(inviteeId);
     // New accounts still receive Supabase's normal Auth invitation email.
     if (!inviteeId) {
       const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://nbjcreative-hub.onrender.com";
@@ -104,9 +105,9 @@ export async function POST(request: Request) {
       action_url:"/business/team"
     });
 
-    let emailStatus: "sent"|"skipped"|"failed" = inviteeId && !process.env.RESEND_API_KEY ? "skipped" : "sent";
+    let emailStatus: "sent"|"skipped"|"failed" = existingAccount && (!process.env.RESEND_API_KEY || !process.env.RESEND_FROM_EMAIL) ? "skipped" : "sent";
     // Existing accounts can accept from their in-app invitation even when Resend is not configured.
-    if (inviteeId && process.env.RESEND_API_KEY && process.env.RESEND_FROM_EMAIL && email !== user.email?.toLowerCase()) {
+    if (existingAccount && process.env.RESEND_API_KEY && process.env.RESEND_FROM_EMAIL) {
       try {
         const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://nbjcreative-hub.onrender.com";
         const emailResponse = await fetch("https://api.resend.com/emails",{
