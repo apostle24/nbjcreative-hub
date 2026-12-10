@@ -1025,3 +1025,57 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 - Dependency installation, automated tests, TypeScript checking and production build all passed.
 - PR #56 remains open and draft; no merge or deployment occurred.
 - The retry-window unit tests passed. The actual concurrent database compare-and-set behavior still needs a disposable Work schema integration test and is not yet marked end-to-end verified.
+
+
+## Isolated role-based acceptance environment and multi-module validation — 2026-12-10
+
+**Environment prepared**
+- Dedicated validation project: `nbjcreative-hub-academy-validation`, Supabase project ref `xuhqtnubspmferixuzxh`, separate from production `bawlacbsqcbylisjvmwp`.
+- Direct SQL identity checks confirmed the validation database is separate, initially had only the minimal Academy fixture and zero Auth users, and did not contain production Marketplace/Work/Business records. An earlier table-listing response appeared to show production-like rows; that response was treated as inconsistent and not trusted. Direct project-specific SQL checks were used before any writes.
+- Replayed the repository's relevant Marketplace/Vendor, Work and Business migrations into the validation project. Academy migrations outside the existing minimal Academy readiness fixture were intentionally not replayed. Production's public-business-discovery policy was found in the live policy set but its source migration was absent from the repository; migration 0102 now idempotently restores the same policy for fresh environments.
+- Validation database currently has 51 public tables, all 51 with RLS enabled. Eight synthetic Auth identities were created with `.invalid` email addresses and no usable password credentials. They are SQL-only role identities, not browser-login accounts.
+- Validation-only security hardening mirrored production's trigger-only function grants and explicit function search paths. No production setting or grant was changed. The security advisor still reports intentionally callable public/authenticated SECURITY DEFINER RPCs and disabled leaked-password protection; these are not silently treated as resolved or blindly revoked.
+
+**NBJ Work database/RLS/RPC acceptance**
+- Synthetic employer created a draft job and published it using the permitted owner update transition.
+- A separate candidate submitted an application. Employer and candidate could read the application; an unrelated identity saw zero rows.
+- Synthetic engagement and milestone were advanced through accepted, paid, submitted and approved states using the relevant database functions and test-only transaction identifiers. No Paystack API call or charge occurred.
+- Milestone approval created the expected freelancer earning.
+- Found two production RPC defects: `request_work_freelancer_payout` used ambiguous unqualified `currency`/`amount` columns despite same-named output variables; `review_work_freelancer_payout` used ambiguous unqualified `status` in earnings updates.
+- Fixed in draft PR #57: https://github.com/apostle24/nbjcreative-hub/pull/57 (migrations 0097 and 0098). Validation passed: payout request reserved earnings; rejection released earnings; a second request and admin approval succeeded; attempting to mark it paid without external-transfer confirmation was rejected and left it approved/reserved.
+- PR #57 CI run `48621078094` passed dependency installation, automated tests, TypeScript check and production build.
+- PR #56 concurrent stale milestone checkout retry correction remains draft; CI run `48617435356` passed. Actual concurrent database retry stress test and browser/API acceptance remain outstanding.
+
+**Marketplace / Vendor Centre database/RLS/RPC acceptance**
+- Existing Marketplace checkout UI and Paystack configuration were not changed.
+- Synthetic customer created an online-service order through `create_pending_order`; a service-role-only fulfillment RPC was given test-only verified-payment data. No Paystack API call or real charge occurred.
+- Vendor moved service to `in_progress` and `submitted`. Customer revision request initially failed due ambiguous `service_revision_count` output variable/column. Fixed in draft PR #58, migration 0099. After applying it in validation, revision count incremented, vendor resumed and resubmitted, and customer completion set the service and order to completed/fulfilled.
+- PR #58 CI run `48621506352` passed dependency installation, automated tests, TypeScript check and production build.
+- Synthetic physical-product order reserved stock correctly. Initial post-payment fulfillment failed due ambiguous `order_id` output variable/stock-reservation column. Fixed in draft PR #59, migration 0100. After applying it in validation, the same test-only fulfillment reference succeeded; vendor advanced the item through processing → shipped (tracking required) → delivered. Final test state: paid order, delivered item, fulfilled order.
+- PR #59 CI run `48621881376` passed dependency installation, automated tests, TypeScript check and production build.
+- Synthetic vendor earnings showed GHS 80 gross, GHS 50 reserved and GHS 30 available after a GHS 50 test payout request. No external transfer was made.
+- Actual private service-deliverable file upload, signed-download HTTP flow, physical customer receipt/confirmation, and vendor payout admin review remain outstanding.
+
+**NBJ Business database/RLS/RPC acceptance**
+- Two synthetic business owners created separate active/public workspaces; owner memberships were created.
+- Workspace A published a synthetic opportunity; workspace B responded. Owner A and respondent B could read the response; an unrelated user saw zero rows.
+- Found production permission gap: the opportunity and connection pages use authenticated Supabase `.update()`, but production granted no UPDATE table privilege on `business_opportunity_responses` or `business_connections`, despite matching RLS UPDATE policies. Fixed in draft PR #60, migration 0101, granting UPDATE only to authenticated users; existing RLS policies continue to govern rows and transitions.
+- Found the public active workspace SELECT policy in production but not in the repository migration replay. Migration 0102 idempotently restores the exact existing policy for fresh environments.
+- After applying 0101/0102 in validation, owner A accepted the response, workspace A requested a connection and workspace B accepted it. Notifications were created for the correct recipients. Reverse-direction duplicate connection insertion was rejected by the unique workspace-pair constraint.
+- Anonymous public opportunity discovery returned the published opportunity/business. Enquiry rate limit allowed five requests and blocked the sixth; a synthetic public enquiry was created and the owner successfully changed its status.
+- PR #60: https://github.com/apostle24/nbjcreative-hub/pull/60. CI run `48622762912` was in progress at the last check.
+- Business team invitation acceptance/email delivery, finance budget/transaction workflows, explicit multi-workspace selector consistency and email delivery remain outstanding.
+
+**PR and deployment status**
+- PR #55 Academy empty-course protection: draft, unmerged, undeployed; prior CI passed; validation project only.
+- PR #56 Work stale checkout retry claim: draft, unmerged, undeployed; CI passed.
+- PR #57 Work payout request/review RPC fixes: draft, unmerged, undeployed; CI passed.
+- PR #58 Vendor service revision RPC fix: draft, unmerged, undeployed; CI passed.
+- PR #59 Marketplace physical stock reservation fulfillment fix: draft, unmerged, undeployed; CI passed.
+- PR #60 Business growth UPDATE grants and public workspace discovery policy: draft, unmerged, undeployed; CI in progress at last check.
+- No production database migration, grant, policy, order, payment, payout destination, customer record, provider setting or secret was changed. No application change was deployed.
+
+**Acceptance limits and next sequence**
+- These are isolated database/RLS/RPC acceptance tests with synthetic SQL role identities. They do not constitute authenticated browser/API end-to-end testing because no separate validation app deployment and usable test login sessions have been provisioned.
+- Next: finish PR #60 CI; complete Vendor private file upload/download, physical customer receipt and payout review tests; complete Business team invitation and finance tests; then provision an isolated app/auth test surface for full browser/API journeys.
+- Keep Marketplace Paystack checkout and the working Academy learning experience unchanged.
