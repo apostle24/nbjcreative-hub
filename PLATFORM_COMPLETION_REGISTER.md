@@ -20,6 +20,9 @@ This register separates code presence from verified user journeys. A route, migr
 - Marketplace cart and checkout foundations.
 - Paystack payment flow has completed successfully in a real user test.
 - Seller can see paid orders.
+- Vendor payout page now checks the saved server-masked payout destination and blocks requests until a destination exists and its currency matches the selected earnings balance.
+- Admin payout decisions now record the reviewing administrator and the administrator who records the external transfer; the allowed transitions are pending → approved/rejected and approved → paid. The Admin Centre displays those identities.
+- Live payout readiness data: 2 approved vendors, 0 saved payout methods, 0 payout requests, and GHS 22.00 in paid vendor-attributed sales. No payout transfer has yet been performed or verified.
 - Digital product download from customer order history.
 - Stock reservation and expiry handling have been applied and checked.
 - Shipment tracking foundations are deployed.
@@ -273,7 +276,7 @@ This section is the current audit baseline and supersedes older status notes whe
 ### Audit evidence and current deployment
 
 - Reviewed the current GitHub source tree, 37 API route handlers, key module pages, payment and fulfilment functions, live Supabase schema/data, Supabase security/performance advisors, Render service configuration, environment-variable names, deployment history and CI.
-- Current main application commit: `7b5ec2cd591dbe8fcdf455eed144593c3ee343ac` (Render deployment `dep-dcdb4v97lnhs73884rb0` is **LIVE**).
+- Current main application commit: `a0adb3dd8b636c392988de51bb431da9fa6afdf8` (Render deployment `dep-dcdb9btg1s2s73ddcplg` is **LIVE**).
 - The Paystack webhook signature fallback correction and the country-aware Paystack currency guards are merged and **LIVE on Render**.
 - Dependency remediation is also merged and **LIVE on Render**: Vitest 5.1.2 and PostCSS 8.5.34 (including Next.js's nested PostCSS override). The latest full and production-only npm audits both report **zero vulnerabilities**.
 - CI passed automated tests, TypeScript checking and the production build. The CI workflow now reports full and production-only dependency audits.
@@ -284,6 +287,8 @@ This section is the current audit baseline and supersedes older status notes whe
 #### Marketplace and Vendor Centre
 
 - Marketplace checkout and Paystack payment were already tested successfully by the owner. Do not rebuild checkout or repeat that payment test.
+- A provider-aware Marketplace payment layer and Flutterwave hosted checkout, server-side transaction verification, signed webhook, payment-attempt table and duplicate-payment guard are deployed. Paystack remains the default for supported currencies, including GHS.
+- Flutterwave is deliberately disabled: Render has no `FLW_SECRET_KEY`, `FLW_SECRET_HASH` or `FLW_ENABLED_CURRENCIES`. Enable only currencies for which the verified merchant account has both collection and a confirmed settlement/vendor-payout route. The USD Marketplace product remains listed and unchanged until this is configured.
 - Live data: 2 approved vendor profiles and 6 published products (5 priced in GHS and 1 in USD).
 - Seller onboarding and direct product publishing are implemented. Physical, digital and online-service product types are present.
 - There is 1 paid order and 13 pending orders. The paid digital item has a valid, non-revoked download entitlement; its private storage object exists and a download has been recorded.
