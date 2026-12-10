@@ -523,3 +523,61 @@ For every subsequent NBJCreative Hub review or approved correction, append the d
 - The previous Business audit documentation deployment (commit `4933ab4`) was confirmed live before this review.
 - No product changes were made. The notification UPDATE grant hardening and support alerting are documented as outstanding review items, not silently applied.
 - Future acceptance should verify recipient A cannot read or alter recipient B's notifications; recipients can mark only their own notification read; a support ticket and reply produce appropriate in-app/email alerts once an approved delivery design/provider is configured; customer/admin can exchange replies and close/reopen only permitted ticket states.
+
+
+## NBJ Work lifecycle audit — 2026-12-10
+
+**Audit scope:** employer job listing management; candidate application submission and withdrawal; employer application review; engagement offers and candidate responses; milestone funding, submission and review; Paystack verification/webhook handling; freelancer payout setup and requests; Work messaging and database access controls.
+
+**Change boundary:** read-only source and live-database review. No application code, database rows, migrations, RLS policies, grants, payment settings or user records were changed or created.
+
+### Implemented and source-verified
+
+- Employer job listings are created as drafts, edited by the employer, published and closed from the employer workspace. The browser uses the signed-in Supabase client; live RLS policies restrict job creation and updates to the owner of the linked employer profile. Public reads are limited to published listings, with owner/admin visibility.
+- Candidate applications are inserted under RLS only for the signed-in applicant, with initial status `submitted`, no employer note, and only for a published, non-expired job owned by a different employer. Applicants can read their own applications; employers can read applications for their own jobs.
+- Employer review route verifies ownership through the job/employer relationship, validates status, score and interview date, enforces allowed status transitions, and uses a compare-and-set update against the previously read status. Hiring changes create an in-app notification for the candidate.
+- Candidate withdrawal checks applicant ownership and allowed states, then conditionally updates only that applicant's application. It attempts to notify the employer.
+- Engagement offers can be created only by the owner of the employer profile for an accepted application. The route validates the total and milestone amounts, dates, content and Paystack-supported currency. Candidate accept/decline is restricted to the invited applicant and uses a conditional update from `offered`.
+- Milestone funding route checks employer ownership, accepted engagement, milestone state and sequence (earlier milestones must be approved), and Paystack configuration/currency. It reuses an existing pending checkout session where available and controls retry of stale/failed attempts.
+- Work Paystack verification checks the signed-in employer, transaction reference and Work metadata, then calls the service-role-only fulfilment RPC with gateway transaction ID, amount and currency. The shared Paystack webhook validates its signature, re-verifies the transaction with Paystack, and routes Work milestone payments through the same fulfilment RPC.
+- Candidate milestone submission requires the assigned candidate, accepted engagement and a paid milestone. Employer approval uses the authenticated session for the database RPC so `auth.uid()` is retained; the RPC independently checks employer ownership, engagement and payment before creating earnings. Revision requests use a conditional state update.
+- Freelancer payout destination reads and writes are server-side, authenticated and owner-scoped; destination references are masked in the user response. Payout requests call the authenticated database RPC. Admin review is gated by platform-admin authorization and calls the database review RPC; marking paid requires explicit confirmation that the external transfer has already happened.
+- Work messaging routes authenticate users and verify that the sender is an application participant before accessing or sending conversation messages. Live RLS provides participant-scoped reads. The messaging tables have no direct authenticated INSERT/UPDATE grants; message writes are mediated by the checked server route.
+- Live RLS policies were inspected for jobs, applications, engagements, milestones, milestone payments, earnings and messaging. Payout methods, payout requests and milestone payment sessions have no direct anon/authenticated table privileges; retain this default-deny design.
+
+### Live database snapshot — 2026-12-10
+
+| Work record | Live status/count |
+|---|---:|
+| Job posts | 1 published |
+| Applications | 3 total: 1 accepted, 2 submitted |
+| Engagements | 1 offered |
+| Engagement milestones | 1 planned |
+| Milestone payments | 0 |
+| Freelancer earnings | 0 |
+| Freelancer payout methods | 0 |
+| Freelancer payout requests | 0 |
+| Application conversations | 0 |
+| Application messages | 0 |
+
+These counts confirm records exist, not that the user journey has been completed. In particular, the accepted application and offered engagement have not yet produced an accepted engagement, paid milestone, approved earning or payout.
+
+### Verification classification
+
+- **Source/code verified:** the workflow foundations and authorization checks listed above.
+- **Database verified:** live records and RLS policies listed above; payout/payment tables remain default-deny to direct anon/authenticated table access.
+- **Owner-confirmed working:** no new Work end-to-end live test was performed in this audit. The previously recorded fix to employer milestone approval remains part of the live application baseline.
+- **Not yet proven end-to-end:** public job discovery through application; employer decision and notifications across two separate accounts; engagement offer acceptance; Paystack milestone checkout and webhook/return verification; candidate submission; employer approval and earning creation; payout request and manually confirmed external settlement; messaging between separate employer and candidate accounts.
+- No production test payment, payout or messaging record was created.
+
+### Outstanding acceptance and follow-up
+
+1. Use two separate test accounts to exercise job discovery, application, employer review, candidate notification and withdrawal.
+2. Exercise engagement offer acceptance/decline and milestone sequencing.
+3. With an approved, controlled test amount, verify Paystack milestone payment through both browser return and webhook paths; do not create a production charge without explicit owner approval.
+4. Verify milestone submission, employer approval/revision, earnings creation, payout destination masking, payout request and admin audit trail. Do not mark a payout paid unless an actual external transfer has been completed.
+5. Exercise participant-only messaging and unread/read behaviour.
+
+**Next audit area:** continue the agreed cross-module review with NBJ Academy's existing payment, learning and instructor finance connections. Do not rebuild NBJ Work, Marketplace checkout or Academy learning foundations based on this audit.
+
+**Deployment note:** this register update is documentation only. The preceding documentation commit `c50fb006772aefc020b0ddd2865ff9983b5f57b0` was confirmed live on Render on 2026-12-10. No new deployment was triggered by this audit entry until this register commit is pushed.
