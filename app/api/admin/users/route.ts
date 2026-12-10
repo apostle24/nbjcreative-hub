@@ -3,10 +3,13 @@ import { requirePlatformAdmin } from "@/lib/auth/platform-admin";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request: Request) {
   const auth = await requirePlatformAdmin();
   if ("response" in auth) return auth.response;
-  const { data, error } = await auth.admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
+  const params = new URL(request.url).searchParams;
+  const page = Math.max(1,Number.parseInt(params.get("page") || "1",10) || 1);
+  const perPage = Math.min(100,Math.max(10,Number.parseInt(params.get("perPage") || "100",10) || 100));
+  const { data, error } = await auth.admin.auth.admin.listUsers({ page, perPage });
   if (error) return NextResponse.json({ error: "Could not load platform accounts." }, { status: 500 });
   const users = data.users ?? [];
   const ids = users.map(user=>user.id);
@@ -31,5 +34,5 @@ export async function GET() {
       last_sign_in_at: user.last_sign_in_at ?? null,
       banned_until: bannedUntil
     };
-  }) });
+  }), hasMore: users.length === perPage, page });
 }
