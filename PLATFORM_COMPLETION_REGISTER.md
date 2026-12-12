@@ -1285,3 +1285,14 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 - **Still not verified:** signed-in HTTP/API execution and the actual browser button journey. The validation identities are SQL-only and have no usable login credentials. CI success is not a substitute for this acceptance.
 - PR #61 remains draft, open, unmerged and undeployed. Migration 0103 is sequentially dependent on the earlier pending migrations 0096–0102; do not merge/apply it ahead of those dependencies.
 - No production Supabase project, Render service, Paystack setting, live order or customer record was changed.
+
+
+### Authenticated validation preview and customer receipt browser acceptance preparation — 2026-12-12
+
+- A separate Render validation service is live at https://nbjcreative-hub-receipt-validation.onrender.com, on branch `feat/customer-physical-receipt-confirmation`, with auto-deploy disabled and isolated Supabase project `xuhqtnubspmferixuzxh`. Production Render service and production Supabase project remain unchanged.
+- User successfully registered and confirmed email in the validation environment, then reached the authenticated NBJCreative Hub dashboard. Auth user email confirmation timestamp was present in the validation project's Auth record; the account has the customer role and matching profile.
+- PR #61 latest CI run `48628542959` completed successfully: dependency installation, automated tests, TypeScript check and production build all passed.
+- Created one clearly labelled synthetic paid/delivered physical order fixture, reference `TEST-RECEIPT-VALIDATION-001`, for the validation-only customer account. Amount GHS 15.00 is a test fixture only; no payment was taken, no Paystack API was called, and no production order was created.
+- The fixture is intended to make the customer receipt-confirmation action visible in the signed-in My Orders page so the user can exercise the real authenticated HTTP endpoint and UI.
+- **Still awaiting browser acceptance:** user opens Customer → My Orders in the validation preview, sees the clearly labelled test item, and clicks Confirm receipt. Afterward verify the receipt timestamp, reload/idempotent state and the database audit actor. No browser click or endpoint success is claimed yet.
+- PR #61 remains draft/open/unmerged/undeployed to production. Migrations 0096–0102 remain prerequisites before migration 0103 is eligible for production rollout. No production configuration or data was changed.
