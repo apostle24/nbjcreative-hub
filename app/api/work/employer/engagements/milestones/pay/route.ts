@@ -74,14 +74,18 @@ export async function POST(request: Request) {
     };
     let paymentId = "";
     if (existing) {
-      const { error: deleteSessionError } = await admin.from("work_milestone_payment_sessions").delete().eq("payment_id", existing.id);
-      if (deleteSessionError) return NextResponse.json({ error: "Could not reset the previous checkout session. Please contact support." }, { status: 503 });
       const query = admin.from("work_milestone_payments").update(paymentRecord).eq("id", existing.id);
       const { data: saved, error: saveError } = existing.status === "pending"
         ? await query.eq("status", "pending").lt("updated_at", new Date(Date.now() - 120000).toISOString()).select("id").maybeSingle()
         : await query.eq("status", "failed").select("id").maybeSingle();
       if (saveError) return NextResponse.json({ error: "Could not reset the failed payment attempt." }, { status: 500 });
       if (!saved) return NextResponse.json({ error: "Another request is already preparing this milestone payment. Refresh and try again." }, { status: 409 });
+
+      // Only the request that wins the compare-and-set claim may remove the
+      // previous session. Deleting before the claim lets a losing concurrent
+      // request erase a checkout URL created by the winner after its own read.
+      const { error: deleteSessionError } = await admin.from("work_milestone_payment_sessions").delete().eq("payment_id", existing.id);
+      if (deleteSessionError) return NextResponse.json({ error: "Could not reset the previous checkout session. Please contact support." }, { status: 503 });
       paymentId = saved.id;
     } else {
       const { data: created, error: insertError } = await admin.from("work_milestone_payments")
