@@ -1296,3 +1296,14 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 - The fixture is intended to make the customer receipt-confirmation action visible in the signed-in My Orders page so the user can exercise the real authenticated HTTP endpoint and UI.
 - **Still awaiting browser acceptance:** user opens Customer → My Orders in the validation preview, sees the clearly labelled test item, and clicks Confirm receipt. Afterward verify the receipt timestamp, reload/idempotent state and the database audit actor. No browser click or endpoint success is claimed yet.
 - PR #61 remains draft/open/unmerged/undeployed to production. Migrations 0096–0102 remain prerequisites before migration 0103 is eligible for production rollout. No production configuration or data was changed.
+
+
+
+### Customer order-history product-type labels — 2026-12-15
+
+- Corrected the order summary so the “Digital access” card appears only when an order actually contains a digital product. Physical-only and online-service-only orders now show order and payment status without an irrelevant digital-access status card.
+- Corrected the item-level empty-download message so it appears only for digital products. Physical and online-service items no longer display “No downloadable files…” messages.
+- Updated on the existing isolated validation feature branch in commit `ff245edfc9eaebe7bf9778b7effa20d957b99296`; no production deployment or database changes.
+- This is a source change only at this point. CI and preview visual verification are still required.
+- Vendor service-deliverable inspection remains: private bucket and upload/download routes exist; the only synthetic approved vendor account uses a reserved `.invalid` address and has no usable login, and its only paid service item is already completed. No account was created and no existing fixture was altered.
+- Next validation must provision a separate usable test vendor session and a separate paid/in-progress synthetic online-service item in the isolated environment, then exercise authenticated upload, customer download, revision request, resubmission and completion. No real payment or production order is needed.
