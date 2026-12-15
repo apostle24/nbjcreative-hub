@@ -179,10 +179,10 @@ export default function OrderHistoryPage() {
                 <div><p className="text-xs font-bold uppercase tracking-wider text-slate-400">Order reference</p><h2 className="mt-1 text-lg font-extrabold text-ink">{order.reference}</h2><p className="mt-1 text-xs text-slate-400">Placed {new Date(order.created_at).toLocaleString()}</p></div>
                 <div className="text-right"><p className="text-lg font-extrabold text-ink">{money(order.amount, order.currency)}</p><span className={"mt-1 inline-flex rounded-full px-3 py-1 text-xs font-bold capitalize " + (isPaid ? "bg-emerald-50 text-emerald-700" : isRefunded ? "bg-slate-200 text-slate-700" : "bg-amber-50 text-amber-700")}>{order.payment_status} payment</span></div>
               </div>
-              <div className="mt-6 grid gap-3 sm:grid-cols-3">
+              <div className={`mt-6 grid gap-3 ${order.items.some(item => item.product_type === "digital") ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
                 <div className="rounded-xl bg-mist p-3"><div className="flex items-center gap-2 text-xs font-bold text-slate-700">{isPaid ? <CheckCircle2 size={15} className="text-emerald-600"/> : <Clock3 size={15} className="text-amber-600"/>} Order placed</div><p className="mt-1 text-xs text-slate-500">Your order is recorded.</p></div>
                 <div className="rounded-xl bg-mist p-3"><div className="flex items-center gap-2 text-xs font-bold text-slate-700">{isPaid || isRefunded ? <CheckCircle2 size={15} className="text-emerald-600"/> : <Clock3 size={15} className="text-amber-600"/>} Payment {isRefunded ? "refunded" : isPaid ? "confirmed" : "pending"}</div><p className="mt-1 text-xs text-slate-500">{order.paid_at ? "Paid " + new Date(order.paid_at).toLocaleString() : "Awaiting payment confirmation."}</p></div>
-                <div className="rounded-xl bg-mist p-3"><div className="flex items-center gap-2 text-xs font-bold text-slate-700">{hasDownloads ? <CheckCircle2 size={15} className="text-emerald-600"/> : <Clock3 size={15} className="text-slate-400"/>} Digital access</div><p className="mt-1 text-xs text-slate-500">{isRefunded ? "Digital access was revoked after the refund." : hasDownloads ? "Your files are available below." : isPaid ? "No files are available for this order yet." : "Available after confirmed payment."}</p></div>
+                {order.items.some(item => item.product_type === "digital") && <div className="rounded-xl bg-mist p-3"><div className="flex items-center gap-2 text-xs font-bold text-slate-700">{hasDownloads ? <CheckCircle2 size={15} className="text-emerald-600"/> : <Clock3 size={15} className="text-slate-400"/>} Digital access</div><p className="mt-1 text-xs text-slate-500">{isRefunded ? "Digital access was revoked after the refund." : hasDownloads ? "Your files are available below." : isPaid ? "No digital files are available for this order yet." : "Available after confirmed payment."}</p></div>}
               </div>
               {isPaid && order.items.some(item => item.downloads.length > 0) && <div className="mt-5 rounded-xl border border-teal/20 bg-teal/5 p-4">
                 <div className="mb-3 flex items-center gap-2 text-sm font-extrabold text-ink"><Download size={16} className="text-teal"/> Your digital downloads</div>
@@ -269,7 +269,7 @@ export default function OrderHistoryPage() {
                       </div>;
                     })}
                   </div>}
-                  {isPaid && item.downloads.length === 0 && <p className="mt-2 text-xs text-slate-500">No downloadable files are attached to this product yet.</p>}
+                  {isPaid && item.product_type === "digital" && item.downloads.length === 0 && <p className="mt-2 text-xs text-slate-500">No downloadable files are attached to this digital product yet.</p>}
                 </div>)}
               </div>
             </div>}
