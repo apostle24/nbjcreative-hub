@@ -18,6 +18,7 @@ type OrderItem = {
   product_type?: string; item_fulfillment_status?: string; shipping_carrier?: string | null; tracking_number?: string | null; tracking_url?: string | null; seller_fulfillment_note?: string | null; shipped_at?: string | null; delivered_at?: string | null;
   service_status?: string; service_seller_note?: string | null; service_customer_note?: string | null;
   service_submitted_at?: string | null; service_completed_at?: string | null; service_revision_count?: number;
+  customer_received_at?: string | null;
   downloads: DownloadItem[];
   service_deliverables?: { id: string; file_name: string; content_type: string | null; size_bytes: number; created_at: string }[];
 };
@@ -40,6 +41,7 @@ export default function OrderHistoryPage() {
   const [serviceNotice, setServiceNotice] = useState("");
   const [refunds, setRefunds] = useState<Refund[]>([]);
   const [refundBusy, setRefundBusy] = useState<string | null>(null);
+  const [receiptSaving, setReceiptSaving] = useState<string | null>(null);
 
   async function loadOrders() {
     setLoading(true); setError("");
@@ -85,6 +87,27 @@ export default function OrderHistoryPage() {
       setError(e instanceof Error ? e.message : "Delivery download could not be prepared.");
     } finally {
       setDownloading(null);
+    }
+  }
+
+  async function confirmPhysicalReceipt(item: OrderItem) {
+    setReceiptSaving(item.id); setError(""); setServiceNotice("");
+    try {
+      const response = await fetch("/api/account/orders/confirm-receipt", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderItemId: item.id }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Receipt confirmation could not be completed.");
+      setServiceNotice(result.alreadyConfirmed
+        ? "Your receipt confirmation was already recorded."
+        : "Thank you. You confirmed that you received this item.");
+      await loadOrders();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Receipt confirmation could not be completed.");
+    } finally {
+      setReceiptSaving(null);
     }
   }
 
@@ -156,10 +179,10 @@ export default function OrderHistoryPage() {
                 <div><p className="text-xs font-bold uppercase tracking-wider text-slate-400">Order reference</p><h2 className="mt-1 text-lg font-extrabold text-ink">{order.reference}</h2><p className="mt-1 text-xs text-slate-400">Placed {new Date(order.created_at).toLocaleString()}</p></div>
                 <div className="text-right"><p className="text-lg font-extrabold text-ink">{money(order.amount, order.currency)}</p><span className={"mt-1 inline-flex rounded-full px-3 py-1 text-xs font-bold capitalize " + (isPaid ? "bg-emerald-50 text-emerald-700" : isRefunded ? "bg-slate-200 text-slate-700" : "bg-amber-50 text-amber-700")}>{order.payment_status} payment</span></div>
               </div>
-              <div className="mt-6 grid gap-3 sm:grid-cols-3">
+              <div className={`mt-6 grid gap-3 ${order.items.some(item => item.product_type === "digital") ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
                 <div className="rounded-xl bg-mist p-3"><div className="flex items-center gap-2 text-xs font-bold text-slate-700">{isPaid ? <CheckCircle2 size={15} className="text-emerald-600"/> : <Clock3 size={15} className="text-amber-600"/>} Order placed</div><p className="mt-1 text-xs text-slate-500">Your order is recorded.</p></div>
                 <div className="rounded-xl bg-mist p-3"><div className="flex items-center gap-2 text-xs font-bold text-slate-700">{isPaid || isRefunded ? <CheckCircle2 size={15} className="text-emerald-600"/> : <Clock3 size={15} className="text-amber-600"/>} Payment {isRefunded ? "refunded" : isPaid ? "confirmed" : "pending"}</div><p className="mt-1 text-xs text-slate-500">{order.paid_at ? "Paid " + new Date(order.paid_at).toLocaleString() : "Awaiting payment confirmation."}</p></div>
-                <div className="rounded-xl bg-mist p-3"><div className="flex items-center gap-2 text-xs font-bold text-slate-700">{hasDownloads ? <CheckCircle2 size={15} className="text-emerald-600"/> : <Clock3 size={15} className="text-slate-400"/>} Digital access</div><p className="mt-1 text-xs text-slate-500">{isRefunded ? "Digital access was revoked after the refund." : hasDownloads ? "Your files are available below." : isPaid ? "No files are available for this order yet." : "Available after confirmed payment."}</p></div>
+                {order.items.some(item => item.product_type === "digital") && <div className="rounded-xl bg-mist p-3"><div className="flex items-center gap-2 text-xs font-bold text-slate-700">{hasDownloads ? <CheckCircle2 size={15} className="text-emerald-600"/> : <Clock3 size={15} className="text-slate-400"/>} Digital access</div><p className="mt-1 text-xs text-slate-500">{isRefunded ? "Digital access was revoked after the refund." : hasDownloads ? "Your files are available below." : isPaid ? "No digital files are available for this order yet." : "Available after confirmed payment."}</p></div>}
               </div>
               {isPaid && order.items.some(item => item.downloads.length > 0) && <div className="mt-5 rounded-xl border border-teal/20 bg-teal/5 p-4">
                 <div className="mb-3 flex items-center gap-2 text-sm font-extrabold text-ink"><Download size={16} className="text-teal"/> Your digital downloads</div>
@@ -203,7 +226,16 @@ export default function OrderHistoryPage() {
               <div className="space-y-5">
                 {order.items.map(item => <div key={item.id}>
                   <div className="flex flex-wrap justify-between gap-2"><div><h4 className="font-bold text-ink">{item.product_title}</h4><p className="mt-1 text-xs text-slate-500">Quantity: {item.quantity}</p></div><p className="text-sm font-semibold text-slate-600">{money(Number(item.unit_price) * item.quantity, item.currency)}</p></div>
-                  {(isPaid || isRefunded) && item.product_type === "physical" && <div className="mt-3 rounded-xl border border-slate-200 bg-white p-4"><p className="text-xs font-bold uppercase tracking-wide text-slate-500">Delivery progress</p><p className="mt-2 text-sm font-bold capitalize text-ink">{(item.item_fulfillment_status || "unfulfilled").replaceAll("_", " ")}</p>{item.shipping_carrier && <p className="mt-1 text-xs text-slate-600">Carrier: {item.shipping_carrier}</p>}{item.tracking_number && <p className="mt-1 text-xs text-slate-600">Tracking number: {item.tracking_number}</p>}{item.tracking_url && <a href={item.tracking_url} target="_blank" rel="noreferrer" className="mt-2 inline-flex text-xs font-bold text-teal underline">Track shipment</a>}{item.shipped_at && <p className="mt-1 text-xs text-slate-500">Shipped {new Date(item.shipped_at).toLocaleString()}</p>}{item.delivered_at && <p className="mt-1 text-xs text-slate-500">Delivered {new Date(item.delivered_at).toLocaleString()}</p>}{item.seller_fulfillment_note && <p className="mt-2 text-xs text-slate-600">{item.seller_fulfillment_note}</p>}</div>}
+                  {(isPaid || isRefunded) && item.product_type === "physical" && <div className="mt-3 rounded-xl border border-slate-200 bg-white p-4"><p className="text-xs font-bold uppercase tracking-wide text-slate-500">Delivery progress</p><p className="mt-2 text-sm font-bold capitalize text-ink">{(item.item_fulfillment_status || "unfulfilled").replaceAll("_", " ")}</p>{item.shipping_carrier && <p className="mt-1 text-xs text-slate-600">Carrier: {item.shipping_carrier}</p>}{item.tracking_number && <p className="mt-1 text-xs text-slate-600">Tracking number: {item.tracking_number}</p>}{item.tracking_url && <a href={item.tracking_url} target="_blank" rel="noreferrer" className="mt-2 inline-flex text-xs font-bold text-teal underline">Track shipment</a>}{item.shipped_at && <p className="mt-1 text-xs text-slate-500">Shipped {new Date(item.shipped_at).toLocaleString()}</p>}{item.delivered_at && <p className="mt-1 text-xs text-slate-500">Seller marked delivered {new Date(item.delivered_at).toLocaleString()}</p>}
+                    {item.seller_fulfillment_note && <p className="mt-2 text-xs text-slate-600">{item.seller_fulfillment_note}</p>}
+                    {isPaid && item.item_fulfillment_status === "delivered" && <div className="mt-4 border-t border-slate-100 pt-4">
+                      {item.customer_received_at
+                        ? <p className="text-sm font-semibold text-emerald-700">Receipt confirmed {new Date(item.customer_received_at).toLocaleString()}.</p>
+                        : <div className="flex flex-wrap items-center justify-between gap-3">
+                            <div><p className="text-sm font-bold text-ink">Have you received this item?</p><p className="mt-1 text-xs text-slate-500">Confirm only after the parcel is physically in your possession.</p></div>
+                            <button onClick={() => confirmPhysicalReceipt(item)} disabled={receiptSaving === item.id} className="rounded-full bg-teal px-4 py-2.5 text-xs font-bold text-white hover:bg-ink disabled:cursor-not-allowed disabled:opacity-50">{receiptSaving === item.id ? "Confirming..." : "Confirm receipt"}</button>
+                          </div>}
+                    </div>}</div>}
                   {(isPaid || isRefunded) && item.product_type === "online_service" && <div className="mt-3 rounded-xl border border-slate-200 bg-white p-4">
                     <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Online-service progress</p>
                     <p className="mt-2 text-sm font-bold capitalize text-ink">{(item.service_status || "not_started").replaceAll("_"," ")}</p>
@@ -237,7 +269,7 @@ export default function OrderHistoryPage() {
                       </div>;
                     })}
                   </div>}
-                  {isPaid && item.downloads.length === 0 && <p className="mt-2 text-xs text-slate-500">No downloadable files are attached to this product yet.</p>}
+                  {isPaid && item.product_type === "digital" && item.downloads.length === 0 && <p className="mt-2 text-xs text-slate-500">No downloadable files are attached to this digital product yet.</p>}
                 </div>)}
               </div>
             </div>}
