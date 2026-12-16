@@ -1307,3 +1307,14 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 - This is a source change only at this point. CI and preview visual verification are still required.
 - Vendor service-deliverable inspection remains: private bucket and upload/download routes exist; the only synthetic approved vendor account uses a reserved `.invalid` address and has no usable login, and its only paid service item is already completed. No account was created and no existing fixture was altered.
 - Next validation must provision a separate usable test vendor session and a separate paid/in-progress synthetic online-service item in the isolated environment, then exercise authenticated upload, customer download, revision request, resubmission and completion. No real payment or production order is needed.
+
+
+### Vendor service submission button visibility — 2026-12-16
+
+- User reported that the seller's **Submit work to customer** action was difficult to see until highlighted/focused.
+- Updated the online-service submit action in `app/vendor/orders/page.tsx` with a persistent high-contrast teal background, explicit white text, stronger border, larger minimum height/padding, visible shadow, and a clear keyboard-focus ring.
+- Disabled state now remains legible and visibly disabled rather than relying on reduced opacity alone.
+- Source committed on the existing isolated validation feature branch in commit `25c76e5e8287ce7d73493bdc2f7be75dd7659ad0`.
+- User has already submitted the synthetic service order once; the order state is correctly `submitted` and the seller sees the waiting-for-customer-review state. This fix concerns the visibility of the action when an order is `in_progress`, including after a customer requests a revision and the vendor resumes work.
+- CI and preview visual verification for this latest button styling change are pending. The isolated preview has auto-deploy disabled; no deployment was triggered.
+- No production code, database, order, payment or configuration was changed.
