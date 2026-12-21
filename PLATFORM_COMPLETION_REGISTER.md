@@ -1122,8 +1122,6 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 5. Keep all changes in reviewed draft PRs and validation only until explicit production rollout approval.
 
 
-<<<<<<< HEAD
-
 ### NBJ Business active workspace consistency — 2026-12-21
 
 - Replaced independent "owner workspace or earliest membership" lookup logic across the Business overview, enquiries, finance, connections, opportunities and team pages with one shared accessible-workspace resolver.
