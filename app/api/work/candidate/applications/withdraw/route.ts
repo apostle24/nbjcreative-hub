@@ -46,18 +46,9 @@ export async function POST(request: Request) {
     if (saveError) return NextResponse.json({ ok: false, error: "Could not withdraw this application." }, { status: 500 });
     if (!saved) return NextResponse.json({ ok: false, error: "The application changed before it could be withdrawn. Refresh and try again." }, { status: 409 });
 
-    const job = Array.isArray(application.work_job_posts) ? application.work_job_posts[0] : application.work_job_posts;
-    const employer = job && (Array.isArray(job.work_employer_profiles) ? job.work_employer_profiles[0] : job.work_employer_profiles);
-    if (employer?.owner_id) {
-      const { error: notificationError } = await admin.from("customer_notifications").insert({
-        customer_id: employer.owner_id,
-        notification_type: "work_application",
-        title: "A candidate withdrew an application",
-        message: "A candidate has withdrawn their application for " + (job?.title || "your opportunity") + ".",
-        action_url: "/work/employer/applications"
-      });
-      if (notificationError) console.error("Could not notify employer about application withdrawal:", notificationError);
-    }
+    // Migration 0075's database trigger notifies the employer once when
+    // the application status changes to withdrawn. Do not insert a second
+    // notification here.
 
     return NextResponse.json({ ok: true, application: saved });
   } catch {
