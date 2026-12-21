@@ -1155,3 +1155,85 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 - The passing CI covers automated tests, TypeScript and production build for the workspace role-selection and member-only data-isolation changes.
 - This is source/CI validation only. Authenticated multi-workspace browser verification, including switching between actual memberships and confirming role-specific permissions, remains outstanding.
 - PR #64 remains draft/open/unmerged. No production database, live invitation, payment configuration or production deployment was changed.
+### NBJ Work application notification deduplication — 2026-12-21
+
+- Source review found that migration 0075 already creates database-trigger notifications when a candidate applies, withdraws, or an employer changes a hiring status.
+- The employer review API also inserted a candidate notification for the same status transition, and the candidate withdrawal API also inserted an employer notification for the same withdrawal. Those paths could therefore create duplicate inbox entries.
+- Draft PR #62 removes the redundant route-level inserts and preserves the route notification only for an interview-time-only change where the status remains unchanged (the existing database trigger does not cover that case).
+- PR: https://github.com/apostle24/nbjcreative-hub/pull/62
+- Source change only. CI had not yet reported a run at the time of this entry. No database migration, production setting, payment, merge or deployment was performed.
+- NBJ Work application flow source review also confirmed public listing/search/filter, internal application submission with optional CV, employer application review, candidate profile/CV access endpoints, candidate withdrawal, hiring status and interview scheduling. These source findings are not proof that every authenticated browser/API journey or notification delivery is end-to-end verified.
+
+
+### NBJ Work message notification constraint correction — 2026-12-21
+
+- Further source review found that `app/api/work/messages/route.ts` inserts `notification_type = 'work_message'` after saving a conversation message, but the active `customer_notifications_notification_type_check` constraint (last revised in migration 0078) did not allow `work_message`.
+- This could leave the message saved while its notification insert fails. The shared account inbox already reads `customer_notifications`, so no separate inbox or UI is needed.
+- Added draft migration `0104_allow_work_message_notifications.sql` to preserve all existing allowed types and add `work_message`.
+- PR #62 latest commit CI passed after the original notification deduplication change. The new migration still requires its own CI and isolated database validation.
+- No production database change, merge, or deployment has occurred.
+
+
+### NBJ Work message notification constraint validation — 2026-12-21
+
+- Applied the migration's revised notification-type check inside a transaction on isolated Supabase project `xuhqtnubspmferixuzxh`.
+- Inserted a temporary `work_message` notification successfully under the revised check, then rolled the transaction back.
+- Follow-up query confirmed zero temporary rows remain and the isolated project's original constraint is unchanged. This is isolated SQL validation only; the migration has not been applied persistently.
+- Latest PR #62 CI run for commit `9ec9fd4828594f52660125c0ce9f3ea6ec3f6fe4` was queued at the time of this entry; await its final result.
+
+
+### NBJ Work notification PR CI and application journey source review — 2026-12-21
+
+- PR #62 latest head `90f49bd879ad602fe31a72601e83f3cebfd38706` completed GitHub CI successfully (workflow run 50828427547: tests, TypeScript and production build).
+- Reviewed the PR branch's employer review and candidate withdrawal routes: status-transition and withdrawal duplicate inserts are removed; interview-time-only updates retain their route notification.
+- Reviewed candidate application tracker and employer application workspace source: status filters, interview date display, candidate CV/profile access, application messaging, hiring review and milestone engagement controls are present.
+- Reviewed message API access checks: only the applicant or owning employer can open/send; signed-in checks and recipient unread handling are present. The PR's migration 0104 allows the existing `work_message` notification type; its constraint logic passed isolated transactional SQL validation.
+- These are source/CI/isolated-SQL findings, not a complete authenticated two-account browser test. No production DB change, merge or deployment was performed.
+
+
+### NBJ Business review checkpoint — 2026-12-21
+
+- Rechecked PR #60. Its migration changes remain narrowly scoped to authenticated UPDATE grants for opportunity responses/connections and restoration of the existing public active-workspace discovery policy. Isolated validation and CI run 48622762912 passed; PR remains draft/open/unmerged.
+- Reviewed Business opportunity publishing and response management, public workspace discovery and connection requests, workspace team invitation/role controls, enquiry access, finance transaction and budget flows, and overview navigation.
+- Confirmed source paths exist for workspace profile, opportunities, connections, enquiries, team invitations, and finance.
+- Remaining consistency concern: pages that support team memberships generally select the earliest membership when a user belongs to multiple workspaces; there is no consistent active-workspace selector across the Business area. This is a source-review finding and should be addressed as a coherent workflow, not by changing individual pages inconsistently.
+- Email delivery for invitations depends on Supabase Auth SMTP for new accounts and optional Resend configuration for existing accounts; delivery must be confirmed in the deployment environment before claiming email is working.
+- No production changes, merges or deployments performed.
+
+
+### Admin Centre source/security review checkpoint — 2026-12-21
+
+- Reviewed the platform-admin server guard: privileged admin APIs require a valid Supabase session, the configured platform-owner email allowlist and the matching `profiles.role = admin`.
+- Reviewed admin product management, vendor review, customer refunds, vendor payouts and Work freelancer payout source paths.
+- Refund approval uses a conditional claim before Paystack submission, a stable refund reference, settlement-conflict confirmation and the refund finalization RPC; uncertain network outcomes remain in processing for reconciliation rather than blindly retrying.
+- Vendor payout administration records approval/rejection and requires explicit confirmation that an external transfer already occurred before marking paid. Work payout source has the same external-transfer confirmation concept.
+- This is source review only. No live refund, payout, admin account, permission, production database or production configuration was changed. Authenticated admin browser testing and production operational checks remain separate.
+
+
+### NBJ Work application, messaging and paid-engagement source review — 2026-12-21
+
+**Application and private candidate information**
+- Candidate application insertion is constrained by RLS to the signed-in applicant, submitted status and a published job whose deadline has not passed; migration 0085 also blocks applying to the applicant's own employer listing.
+- Candidate CV files are stored in the private `work-candidate-files` bucket. The application trigger snapshots only a CV document owned by that applicant. Employer CV access is checked against the owner of the job's employer profile before a 60-second signed URL is issued.
+- Candidate-profile API access independently verifies that the signed-in user owns the employer profile for the application.
+
+**Hiring, notifications and messaging**
+- Employer review validates interview dates before ISO conversion, validates status transitions and uses a conditional update to avoid overwriting a concurrent review. Candidate withdrawal is similarly ownership-checked and conditional.
+- Migration 0075 already sends notifications for application creation, withdrawal and hiring-status changes. PR #62 removes duplicate route-level notifications while retaining the interview-time-only alert.
+- PR #62 migration 0104 adds the `work_message` notification type used by the existing private message API. Conversation access is restricted to the applicant and the employer who owns the listing; message sending checks both participants.
+
+**Paid-work engagement and milestones**
+- Engagement offers require the employer who owns the listing and an accepted application. Candidates must accept an offer before submitting work. Employers must fund milestones through Paystack; candidates can submit only paid milestones, and employer approval calls the database RPC that records the approval and creates freelancer earnings.
+- PR #56 hardens stale milestone checkout retry claims so only the compare-and-set winner deletes the previous checkout session. It also now validates engagement and milestone calendar dates. CI run `50838960970` passed tests, TypeScript and production build on the source commit; the PR remains draft/unmerged.
+- PR #57's payout RPC corrections passed isolated validation and CI. Payout requests reserve earnings; rejection releases the reservation; approval does not mark funds paid without external-transfer confirmation.
+
+**Acceptance boundary**
+- The above is source review plus the previously recorded isolated database/RPC validations. It is not a full authenticated two-account browser test of candidate application → employer review → messaging → engagement offer → Paystack milestone payment → submission/review → payout. No real Paystack payment, payout transfer, production migration, merge or deployment was performed as part of this review.
+
+
+### NBJ Work notification constraint live-schema compatibility review — 2026-12-21
+
+- Read-only inspection of the production and isolated Supabase schemas confirmed that both currently define `customer_notifications_notification_type_check` with the seven existing values preserved by draft migration 0104; neither schema has yet been changed by that migration.
+- Read-only aggregation of existing notification rows found only `download_ready`, `order_paid` and `work_application` in production, and `account`, `order_paid` and `work_application` in the isolated project. No existing rows would be excluded by the proposed constraint.
+- PR #62 latest head CI run `50839297906` completed successfully; automated tests, TypeScript and production build passed. Migration 0104 remains transaction-tested in isolation only and has not been applied persistently to either project.
+- This confirms current-schema compatibility, not runtime message-notification delivery. PR #62 remains draft/open/unmerged; no production schema, message, payment or deployment was changed.
