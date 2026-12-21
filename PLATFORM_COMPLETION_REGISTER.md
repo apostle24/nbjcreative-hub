@@ -1147,3 +1147,12 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 - Inserted a temporary `work_message` notification successfully under the revised check, then rolled the transaction back.
 - Follow-up query confirmed zero temporary rows remain and the isolated project's original constraint is unchanged. This is isolated SQL validation only; the migration has not been applied persistently.
 - Latest PR #62 CI run for commit `9ec9fd4828594f52660125c0ce9f3ea6ec3f6fe4` was queued at the time of this entry; await its final result.
+
+
+### NBJ Work notification PR CI and application journey source review — 2026-12-21
+
+- PR #62 latest head `90f49bd879ad602fe31a72601e83f3cebfd38706` completed GitHub CI successfully (workflow run 50828427547: tests, TypeScript and production build).
+- Reviewed the PR branch's employer review and candidate withdrawal routes: status-transition and withdrawal duplicate inserts are removed; interview-time-only updates retain their route notification.
+- Reviewed candidate application tracker and employer application workspace source: status filters, interview date display, candidate CV/profile access, application messaging, hiring review and milestone engagement controls are present.
+- Reviewed message API access checks: only the applicant or owning employer can open/send; signed-in checks and recipient unread handling are present. The PR's migration 0104 allows the existing `work_message` notification type; its constraint logic passed isolated transactional SQL validation.
+- These are source/CI/isolated-SQL findings, not a complete authenticated two-account browser test. No production DB change, merge or deployment was performed.
