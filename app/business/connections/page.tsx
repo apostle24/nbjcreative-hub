@@ -10,12 +10,12 @@ export default function BusinessConnectionsPage(){
  const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[workspace,setWorkspace]=useState<Workspace|null>(null),[workspaces,setWorkspaces]=useState<BusinessWorkspaceOption[]>([]),[others,setOthers]=useState<Workspace[]>([]),[connections,setConnections]=useState<Connection[]>([]),[message,setMessage]=useState(""),[selected,setSelected]=useState(""),[error,setError]=useState(""),[notice,setNotice]=useState("");
  const load=useCallback(async()=>{setLoading(true);setError("");const s=createClient();const {data:{user}}=await s.auth.getUser();if(!user){window.location.assign("/account?next=/business/connections");return;}
  const access=await getAccessibleBusinessWorkspaces(s,user.id);
- const eligible=access.workspaces.filter(item=>item.role!=="member");
- const selected=chooseActiveBusinessWorkspace(eligible,window.localStorage.getItem(ACTIVE_BUSINESS_WORKSPACE_KEY));
- setWorkspaces(eligible);
+ const available=access.workspaces;
+ const selected=chooseActiveBusinessWorkspace(available,window.localStorage.getItem(ACTIVE_BUSINESS_WORKSPACE_KEY));
+ setWorkspaces(available);
  const w=selected?{id:selected.id,business_name:selected.business_name,business_slug:selected.business_slug||"",industry:selected.industry||null,city:selected.city||null,country:selected.country||null}:null;
  const e=access.error;
- if(e||!w){setError(e||"A business owner, admin or manager workspace is required.");setLoading(false);return;}setWorkspace(w as Workspace);window.localStorage.setItem(ACTIVE_BUSINESS_WORKSPACE_KEY,w.id);
+ if(e||!w){setError(e||"No accessible business workspace was found.");setLoading(false);return;}setWorkspace(w as Workspace);if(selected?.role==="member"){setError("This workspace is available to you as a member. A business owner, admin or manager role is required to manage connections. Switch to a workspace where you have a management role.");setLoading(false);return;}window.localStorage.setItem(ACTIVE_BUSINESS_WORKSPACE_KEY,w.id);
  const [list,cs]=await Promise.all([s.from("business_workspaces").select("id,business_name,business_slug,industry,city,country").eq("status","active").eq("is_public",true).neq("id",w.id).order("business_name"),s.from("business_connections").select("id,requester_workspace_id,target_workspace_id,status,message,created_at").or("requester_workspace_id.eq."+w.id+",target_workspace_id.eq."+w.id).order("created_at",{ascending:false})]);
  if(list.error)setError("Could not load public businesses.");else setOthers((list.data||[]) as Workspace[]);
  if(cs.error)setError("Could not load connection requests.");else setConnections((cs.data||[]) as Connection[]);setLoading(false);
