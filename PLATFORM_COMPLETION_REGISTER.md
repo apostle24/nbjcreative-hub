@@ -1156,3 +1156,13 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 - Reviewed candidate application tracker and employer application workspace source: status filters, interview date display, candidate CV/profile access, application messaging, hiring review and milestone engagement controls are present.
 - Reviewed message API access checks: only the applicant or owning employer can open/send; signed-in checks and recipient unread handling are present. The PR's migration 0104 allows the existing `work_message` notification type; its constraint logic passed isolated transactional SQL validation.
 - These are source/CI/isolated-SQL findings, not a complete authenticated two-account browser test. No production DB change, merge or deployment was performed.
+
+
+### NBJ Business review checkpoint — 2026-12-21
+
+- Rechecked PR #60. Its migration changes remain narrowly scoped to authenticated UPDATE grants for opportunity responses/connections and restoration of the existing public active-workspace discovery policy. Isolated validation and CI run 48622762912 passed; PR remains draft/open/unmerged.
+- Reviewed Business opportunity publishing and response management, public workspace discovery and connection requests, workspace team invitation/role controls, enquiry access, finance transaction and budget flows, and overview navigation.
+- Confirmed source paths exist for workspace profile, opportunities, connections, enquiries, team invitations, and finance.
+- Remaining consistency concern: pages that support team memberships generally select the earliest membership when a user belongs to multiple workspaces; there is no consistent active-workspace selector across the Business area. This is a source-review finding and should be addressed as a coherent workflow, not by changing individual pages inconsistently.
+- Email delivery for invitations depends on Supabase Auth SMTP for new accounts and optional Resend configuration for existing accounts; delivery must be confirmed in the deployment environment before claiming email is working.
+- No production changes, merges or deployments performed.
