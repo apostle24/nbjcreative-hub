@@ -1139,3 +1139,11 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 - Added draft migration `0104_allow_work_message_notifications.sql` to preserve all existing allowed types and add `work_message`.
 - PR #62 latest commit CI passed after the original notification deduplication change. The new migration still requires its own CI and isolated database validation.
 - No production database change, merge, or deployment has occurred.
+
+
+### NBJ Work message notification constraint validation — 2026-12-21
+
+- Applied the migration's revised notification-type check inside a transaction on isolated Supabase project `xuhqtnubspmferixuzxh`.
+- Inserted a temporary `work_message` notification successfully under the revised check, then rolled the transaction back.
+- Follow-up query confirmed zero temporary rows remain and the isolated project's original constraint is unchanged. This is isolated SQL validation only; the migration has not been applied persistently.
+- Latest PR #62 CI run for commit `9ec9fd4828594f52660125c0ce9f3ea6ec3f6fe4` was queued at the time of this entry; await its final result.
