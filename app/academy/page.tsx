@@ -34,8 +34,23 @@ export default function AcademyPage() {
         .eq("status", "published")
         .order("published_at", { ascending: false });
       if (!active) return;
-      if (queryError) setError("Courses are being prepared. Please check back soon.");
-      else setCourses((data ?? []) as Course[]);
+      if (queryError) {
+        setError("Courses are being prepared. Please check back soon.");
+      } else {
+        const publishedCourses = (data ?? []) as Course[];
+        const { data: readinessRows, error: readinessError } = await supabase.rpc(
+          "get_published_academy_course_readiness",
+          { p_course_ids: publishedCourses.map(course => course.id) }
+        );
+        if (readinessError) {
+          setError("We couldn't verify course content. Please try again shortly.");
+        } else {
+          const readyCourseIds = new Set((readinessRows ?? [])
+            .filter((item: { has_lessons: boolean }) => item.has_lessons)
+            .map((item: { course_id: string }) => item.course_id));
+          setCourses(publishedCourses.filter(course => readyCourseIds.has(course.id)));
+        }
+      }
       setLoading(false);
     }
     loadCourses();
