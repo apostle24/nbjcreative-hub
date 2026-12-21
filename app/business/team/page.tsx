@@ -30,7 +30,7 @@ export default function BusinessTeamPage() {
     const {data:{user}} = await supabase.auth.getUser();
     if (!user) { window.location.assign("/account?next=/business/team"); return; }
     const access = await getAccessibleBusinessWorkspaces(supabase, user.id);
-    const eligible = access.workspaces.filter(item => item.role !== "member");
+    const eligible = access.workspaces;
     const selected = chooseActiveBusinessWorkspace(eligible, preferredWorkspaceId || window.localStorage.getItem(ACTIVE_BUSINESS_WORKSPACE_KEY));
     setWorkspaces(eligible);
     if (access.error) { setError(access.error); setLoading(false); return; }
