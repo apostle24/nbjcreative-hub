@@ -1130,3 +1130,12 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 - PR: https://github.com/apostle24/nbjcreative-hub/pull/62
 - Source change only. CI had not yet reported a run at the time of this entry. No database migration, production setting, payment, merge or deployment was performed.
 - NBJ Work application flow source review also confirmed public listing/search/filter, internal application submission with optional CV, employer application review, candidate profile/CV access endpoints, candidate withdrawal, hiring status and interview scheduling. These source findings are not proof that every authenticated browser/API journey or notification delivery is end-to-end verified.
+
+
+### NBJ Work message notification constraint correction — 2026-12-21
+
+- Further source review found that `app/api/work/messages/route.ts` inserts `notification_type = 'work_message'` after saving a conversation message, but the active `customer_notifications_notification_type_check` constraint (last revised in migration 0078) did not allow `work_message`.
+- This could leave the message saved while its notification insert fails. The shared account inbox already reads `customer_notifications`, so no separate inbox or UI is needed.
+- Added draft migration `0104_allow_work_message_notifications.sql` to preserve all existing allowed types and add `work_message`.
+- PR #62 latest commit CI passed after the original notification deduplication change. The new migration still requires its own CI and isolated database validation.
+- No production database change, merge, or deployment has occurred.
