@@ -7,23 +7,51 @@ export const dynamic = "force-dynamic";
 type TeamRole = "owner" | "admin" | "manager" | "member";
 const cleanEmail = (value: unknown) => typeof value === "string" ? value.trim().toLowerCase() : "";
 
-async function context() {
+async function context(requestedWorkspaceId?: string) {
   const sessionClient = await createClient();
   const { data: { user }, error } = await sessionClient.auth.getUser();
   if (error || !user) return { error: NextResponse.json({ error: "Please sign in again." }, { status: 401 }) };
   const admin = createAdminClient();
-  const { data: workspace, error: workspaceError } = await admin.from("business_workspaces")
-    .select("id,business_name,owner_id").eq("owner_id", user.id).maybeSingle();
-  let workspaceId = workspace?.id;
-  let workspaceOwner = workspace?.owner_id;
-  if (!workspaceId) {
-    const { data: membership } = await admin.from("business_workspace_members")
-      .select("workspace_id,role,business_workspaces(id,business_name,owner_id)")
-      .eq("user_id", user.id).order("joined_at", {ascending:true}).limit(1).maybeSingle();
-    const joined = membership?.business_workspaces as unknown as {id:string;business_name:string;owner_id:string} | null;
-    if (joined) { workspaceId = joined.id; workspaceOwner = joined.owner_id; }
+  let workspaceId: string | undefined;
+  let workspaceOwner: string | undefined;
+  if (requestedWorkspaceId) {
+    const { data: owned, error: ownedError } = await admin.from("business_workspaces")
+      .select("id,owner_id").eq("id", requestedWorkspaceId).eq("owner_id", user.id).maybeSingle();
+    if (ownedError) return { error: NextResponse.json({ error: "Could not load the workspace." }, { status: 500 }) };
+    if (owned) {
+      workspaceId = owned.id;
+      workspaceOwner = owned.owner_id;
+    } else {
+      const { data: membership, error: membershipError } = await admin.from("business_workspace_members")
+        .select("workspace_id,business_workspaces(id,owner_id)")
+        .eq("user_id", user.id).eq("workspace_id", requestedWorkspaceId).maybeSingle();
+      if (membershipError) return { error: NextResponse.json({ error: "Could not verify workspace access." }, { status: 500 }) };
+      const joined = membership?.business_workspaces as unknown as { id: string; owner_id: string } | null;
+      if (joined) {
+        workspaceId = joined.id;
+        workspaceOwner = joined.owner_id;
+      }
+    }
+    if (!workspaceId) return { error: NextResponse.json({ error: "You do not have access to that business workspace." }, { status: 403 }) };
+  } else {
+    const { data: owned, error: ownedError } = await admin.from("business_workspaces")
+      .select("id,owner_id").eq("owner_id", user.id).maybeSingle();
+    if (ownedError) return { error: NextResponse.json({ error: "Could not load the workspace." }, { status: 500 }) };
+    if (owned) {
+      workspaceId = owned.id;
+      workspaceOwner = owned.owner_id;
+    } else {
+      const { data: membership, error: membershipError } = await admin.from("business_workspace_members")
+        .select("workspace_id,business_workspaces(id,owner_id)")
+        .eq("user_id", user.id).order("joined_at", { ascending: true }).limit(1).maybeSingle();
+      if (membershipError) return { error: NextResponse.json({ error: "Could not load workspace membership." }, { status: 500 }) };
+      const joined = membership?.business_workspaces as unknown as { id: string; owner_id: string } | null;
+      if (joined) {
+        workspaceId = joined.id;
+        workspaceOwner = joined.owner_id;
+      }
+    }
   }
-  if (workspaceError) return { error: NextResponse.json({ error: "Could not load the workspace." }, { status: 500 }) };
   if (!workspaceId) return { error: NextResponse.json({ error: "No business workspace was found." }, { status: 404 }) };
   const { data: membership } = await admin.from("business_workspace_members")
     .select("role").eq("workspace_id", workspaceId).eq("user_id", user.id).maybeSingle();
@@ -31,9 +59,10 @@ async function context() {
   return { user, admin, workspaceId, workspaceOwner, role };
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    const ctx = await context();
+    const requestedWorkspaceId = new URL(request.url).searchParams.get("workspace_id") || undefined;
+    const ctx = await context(requestedWorkspaceId);
     if (ctx.error) return ctx.error;
     const { admin, workspaceId } = ctx as Exclude<typeof ctx, {error: unknown}>;
     const [{ data: members, error: membersError }, { data: invitations, error: invitesError }, { data: workspace }] = await Promise.all([
@@ -52,11 +81,11 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const ctx = await context();
+    const body = await request.json();
+    const ctx = await context(typeof body?.workspaceId === "string" ? body.workspaceId : undefined);
     if (ctx.error) return ctx.error;
     const { user, admin, workspaceId, role: actorRole } = ctx as Exclude<typeof ctx, {error: unknown}>;
     if (actorRole !== "owner" && actorRole !== "admin") return NextResponse.json({error:"Only the workspace owner or an admin can invite team members."},{status:403});
-    const body = await request.json();
     const email = cleanEmail(body?.email);
     const role = body?.role as TeamRole;
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !["admin","manager","member"].includes(role)) return NextResponse.json({error:"Enter a valid email and team role."},{status:400});
@@ -136,10 +165,10 @@ export async function POST(request: Request) {
 
 export async function DELETE(request: Request) {
   try {
-    const ctx = await context();
+    const body = await request.json();
+    const ctx = await context(typeof body?.workspaceId === "string" ? body.workspaceId : undefined);
     if (ctx.error) return ctx.error;
     const { user, admin, workspaceId, role: actorRole } = ctx as Exclude<typeof ctx, {error: unknown}>;
-    const body = await request.json();
     if (typeof body?.invitationId === "string") {
       if (actorRole !== "owner" && actorRole !== "admin") return NextResponse.json({error:"You do not have permission to revoke invitations."},{status:403});
       const {data:invitation} = await admin.from("business_workspace_invitations").select("id,role").eq("id",body.invitationId).eq("workspace_id",workspaceId).eq("status","pending").maybeSingle();

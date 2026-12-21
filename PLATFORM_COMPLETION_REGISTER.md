@@ -1155,7 +1155,6 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 - The passing CI covers automated tests, TypeScript and production build for the workspace role-selection and member-only data-isolation changes.
 - This is source/CI validation only. Authenticated multi-workspace browser verification, including switching between actual memberships and confirming role-specific permissions, remains outstanding.
 - PR #64 remains draft/open/unmerged. No production database, live invitation, payment configuration or production deployment was changed.
-
 ### NBJ Work application notification deduplication — 2026-12-21
 
 - Source review found that migration 0075 already creates database-trigger notifications when a candidate applies, withdraws, or an employer changes a hiring status.
@@ -1238,4 +1237,3 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 - Read-only aggregation of existing notification rows found only `download_ready`, `order_paid` and `work_application` in production, and `account`, `order_paid` and `work_application` in the isolated project. No existing rows would be excluded by the proposed constraint.
 - PR #62 latest head CI run `50839297906` completed successfully; automated tests, TypeScript and production build passed. Migration 0104 remains transaction-tested in isolation only and has not been applied persistently to either project.
 - This confirms current-schema compatibility, not runtime message-notification delivery. PR #62 remains draft/open/unmerged; no production schema, message, payment or deployment was changed.
-

@@ -2,17 +2,23 @@
 import Link from "next/link";
 import {FormEvent,useEffect,useState} from "react";
 import {createClient} from "@/lib/supabase/client";
+import BusinessWorkspaceSwitcher from "@/components/business/BusinessWorkspaceSwitcher";
+import {ACTIVE_BUSINESS_WORKSPACE_KEY,chooseActiveBusinessWorkspace,getAccessibleBusinessWorkspaces,type BusinessWorkspaceOption} from "@/lib/business/workspaces";
 type Item={id:string;title:string;opportunity_type:string;summary:string;description:string;country:string|null;city:string|null;status:string;created_at:string};
 type Answer={id:string;opportunity_id:string;message:string;status:string;created_at:string};
 const kinds=[["partnership","Business partnership"],["supplier_request","Looking for suppliers"],["buyer_request","Looking for buyers"],["distribution","Distribution"],["collaboration","Collaboration"],["service_request","Seeking a service provider"],["other","Other"]];
 export default function BusinessOpportunitiesPage(){
- const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[workspace,setWorkspace]=useState(""),[business,setBusiness]=useState(""),[items,setItems]=useState<Item[]>([]),[answers,setAnswers]=useState<Answer[]>([]),[error,setError]=useState(""),[notice,setNotice]=useState("");
+ const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[workspace,setWorkspace]=useState(""),[workspaces,setWorkspaces]=useState<BusinessWorkspaceOption[]>([]),[business,setBusiness]=useState(""),[items,setItems]=useState<Item[]>([]),[answers,setAnswers]=useState<Answer[]>([]),[error,setError]=useState(""),[notice,setNotice]=useState("");
  const [title,setTitle]=useState(""),[kind,setKind]=useState("partnership"),[industry,setIndustry]=useState(""),[summary,setSummary]=useState(""),[description,setDescription]=useState(""),[country,setCountry]=useState(""),[city,setCity]=useState(""),[remote,setRemote]=useState(false),[currency,setCurrency]=useState("USD"),[min,setMin]=useState(""),[max,setMax]=useState(""),[expires,setExpires]=useState("");
  async function load(){setLoading(true);setError("");const s=createClient();const {data:{user}}=await s.auth.getUser();if(!user){window.location.assign("/account?next=/business/opportunities");return;}
- let {data:w,error:e}=await s.from("business_workspaces").select("id,business_name").eq("owner_id",user.id).maybeSingle();
- if(!w&&!e){const {data:m,error:me}=await s.from("business_workspace_members").select("workspace_id,role,business_workspaces(id,business_name)").eq("user_id",user.id).in("role",["owner","admin","manager"]).order("joined_at").limit(1).maybeSingle();if(me)e=me;else if(m?.business_workspaces)w=m.business_workspaces as unknown as typeof w;}
- if(e||!w){setError(e?.message||"A business owner, admin or manager workspace is required.");setLoading(false);return;}
- setWorkspace(w.id);setBusiness(w.business_name);const {data:list,error:le}=await s.from("business_opportunities").select("id,title,opportunity_type,summary,description,country,city,status,created_at").eq("workspace_id",w.id).order("created_at",{ascending:false});
+ const access=await getAccessibleBusinessWorkspaces(s,user.id);
+ const available=access.workspaces;
+ const selected=chooseActiveBusinessWorkspace(available,window.localStorage.getItem(ACTIVE_BUSINESS_WORKSPACE_KEY));
+ setWorkspaces(available);
+ const w=selected?{id:selected.id,business_name:selected.business_name}:null;
+ const e=access.error;
+ if(e||!w){setError(e||"No accessible business workspace was found.");setLoading(false);return;}
+ setWorkspace(w.id);setBusiness(w.business_name);if(selected?.role==="member"){setItems([]);setAnswers([]);setError("This workspace is available to you as a member. A business owner, admin or manager role is required to manage opportunities. Switch to a workspace where you have a management role.");setLoading(false);return;}window.localStorage.setItem(ACTIVE_BUSINESS_WORKSPACE_KEY,w.id);const {data:list,error:le}=await s.from("business_opportunities").select("id,title,opportunity_type,summary,description,country,city,status,created_at").eq("workspace_id",w.id).order("created_at",{ascending:false});
  if(le){setError(le.message);setLoading(false);return;}setItems((list||[]) as Item[]);
  if(list?.length){const {data:a}=await s.from("business_opportunity_responses").select("id,opportunity_id,message,status,created_at").in("opportunity_id",list.map(x=>x.id)).order("created_at",{ascending:false});setAnswers((a||[]) as Answer[]);}else setAnswers([]);setLoading(false);}
  useEffect(()=>{void load();},[]);
@@ -23,7 +29,7 @@ export default function BusinessOpportunitiesPage(){
  async function answerStatus(id:string,status:string){setBusy(true);const {error:e}=await createClient().from("business_opportunity_responses").update({status}).eq("id",id);if(e)setError(e.message);else{setAnswers(v=>v.map(x=>x.id===id?{...x,status}:x));setNotice("Response updated.");}setBusy(false);}
  if(loading)return <main className="min-h-screen grid place-items-center">Loading business opportunities…</main>;
  return <main className="min-h-screen bg-[#F5F7F8] px-5 py-10"><div className="mx-auto max-w-5xl"><div className="flex justify-between"><Link href="/business" className="font-bold text-teal-700">← NBJ Business</Link><Link href="/business-opportunities" className="font-bold text-teal-700">Browse opportunities ↗</Link></div>
- <header className="mt-6 rounded-3xl bg-slate-950 p-8 text-white"><p className="text-xs font-bold uppercase tracking-widest text-teal-300">NBJ Business · Growth</p><h1 className="mt-2 text-3xl font-extrabold">Business opportunities</h1><p className="mt-2 text-sm text-slate-300">{business} · Publish partnerships, supply requests and collaborations.</p></header>
+ <header className="mt-6 rounded-3xl bg-slate-950 p-8 text-white"><p className="text-xs font-bold uppercase tracking-widest text-teal-300">NBJ Business · Growth</p><h1 className="mt-2 text-3xl font-extrabold">Business opportunities</h1><p className="mt-2 text-sm text-slate-300">{business} · Publish partnerships, supply requests and collaborations.</p></header><BusinessWorkspaceSwitcher workspaces={workspaces} value={workspace} onChange={()=>{void load();}} />
  {error&&<p role="alert" className="mt-5 rounded-xl bg-rose-50 p-4 text-sm text-rose-700">{error}</p>}{notice&&<p role="status" className="mt-5 rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800">{notice}</p>}
  <form onSubmit={create} className="mt-6 space-y-4 rounded-2xl border bg-white p-6"><h2 className="text-xl font-extrabold">Publish a new opportunity</h2>
  <label className="block text-sm font-semibold">Title<input required minLength={5} maxLength={160} value={title} onChange={e=>setTitle(e.target.value)} className="mt-2 w-full rounded-xl border p-3"/></label>
