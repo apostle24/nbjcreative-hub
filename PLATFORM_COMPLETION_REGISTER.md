@@ -1166,3 +1166,12 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 - Remaining consistency concern: pages that support team memberships generally select the earliest membership when a user belongs to multiple workspaces; there is no consistent active-workspace selector across the Business area. This is a source-review finding and should be addressed as a coherent workflow, not by changing individual pages inconsistently.
 - Email delivery for invitations depends on Supabase Auth SMTP for new accounts and optional Resend configuration for existing accounts; delivery must be confirmed in the deployment environment before claiming email is working.
 - No production changes, merges or deployments performed.
+
+
+### Admin Centre source/security review checkpoint — 2026-12-21
+
+- Reviewed the platform-admin server guard: privileged admin APIs require a valid Supabase session, the configured platform-owner email allowlist and the matching `profiles.role = admin`.
+- Reviewed admin product management, vendor review, customer refunds, vendor payouts and Work freelancer payout source paths.
+- Refund approval uses a conditional claim before Paystack submission, a stable refund reference, settlement-conflict confirmation and the refund finalization RPC; uncertain network outcomes remain in processing for reconciliation rather than blindly retrying.
+- Vendor payout administration records approval/rejection and requires explicit confirmation that an external transfer already occurred before marking paid. Work payout source has the same external-transfer confirmation concept.
+- This is source review only. No live refund, payout, admin account, permission, production database or production configuration was changed. Authenticated admin browser testing and production operational checks remain separate.
