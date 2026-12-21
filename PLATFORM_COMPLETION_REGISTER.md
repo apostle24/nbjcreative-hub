@@ -1147,3 +1147,11 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 - Connections and Opportunities now clear previously displayed manager-workspace records when a member-only workspace is selected, preventing stale data from the previously selected workspace remaining visible under the new workspace context.
 - Source commits: `91717aeb0f166dbaad667559e68a7eaeefc12ba4`, `9ebd091550a6fbc2f79412c5f231ece2b79abf03`, `adfdbd605fecfc3285603d3191c17245d0248114`.
 - CI for these latest source changes is pending. Authenticated multi-workspace browser verification remains outstanding. No production changes, merge or deployment occurred.
+
+
+### NBJ Business workspace role-isolation CI result — 2026-12-21
+
+- Latest PR #64 source head `6fa5e11a8e46dc6b499713e5b723edd59ce628f2` completed GitHub CI successfully (run `50839418578`, job `Test, typecheck and build`: success).
+- The passing CI covers automated tests, TypeScript and production build for the workspace role-selection and member-only data-isolation changes.
+- This is source/CI validation only. Authenticated multi-workspace browser verification, including switching between actual memberships and confirming role-specific permissions, remains outstanding.
+- PR #64 remains draft/open/unmerged. No production database, live invitation, payment configuration or production deployment was changed.
