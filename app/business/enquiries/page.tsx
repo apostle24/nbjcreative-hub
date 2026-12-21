@@ -103,7 +103,7 @@ export default function BusinessEnquiriesPage() {
       {notice && <p role="status" className="mt-5 rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800">{notice}</p>}
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
         <div><h2 className="text-xl font-extrabold text-slate-900">Received messages</h2><p className="mt-1 text-sm text-slate-500">{enquiries.length} {enquiries.length === 1 ? "enquiry" : "enquiries"}</p></div>
-        <button onClick={load} className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:border-teal-600">Refresh</button>
+        <button onClick={() => { void load(); }} className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:border-teal-600">Refresh</button>
       </div>
       {enquiries.length === 0 ? <div className="mt-5 rounded-2xl border border-slate-200 bg-white p-10 text-center"><h3 className="font-bold text-slate-900">No enquiries yet</h3><p className="mt-2 text-sm text-slate-500">When visitors contact your business through its public profile, their messages will appear here.</p></div> :
         <div className="mt-5 space-y-4">{enquiries.map(item => <article key={item.id} className="rounded-2xl border border-slate-200 bg-white p-6">
