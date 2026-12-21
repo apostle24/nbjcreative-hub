@@ -3,6 +3,8 @@
 import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
+import BusinessWorkspaceSwitcher from "@/components/business/BusinessWorkspaceSwitcher";
+import { ACTIVE_BUSINESS_WORKSPACE_KEY, chooseActiveBusinessWorkspace, getAccessibleBusinessWorkspaces, type BusinessWorkspaceOption } from "@/lib/business/workspaces";
 
 type BusinessOverview = {
   published_offerings_count: number;
@@ -47,6 +49,7 @@ export default function BusinessWorkspacePage() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
+  const [workspaces, setWorkspaces] = useState<BusinessWorkspaceOption[]>([]);
   const [workspaceRole, setWorkspaceRole] = useState<"owner" | "admin" | "manager" | "member">("owner");
   const [isWorkspaceOwner, setIsWorkspaceOwner] = useState(true);
   const [overview, setOverview] = useState<BusinessOverview | null>(null);
@@ -74,25 +77,20 @@ export default function BusinessWorkspacePage() {
         window.location.assign("/account?next=/business");
         return;
       }
-      const workspaceFields = "id,business_name,business_slug,description,industry,country,city,website_url,contact_email,contact_phone,default_currency,is_public,owner_id";
-      let { data, error: loadError } = await supabase.from("business_workspaces").select(workspaceFields).eq("owner_id", user.id).maybeSingle();
-      let role: "owner" | "admin" | "manager" | "member" = "owner";
-      if (!data && !loadError) {
-        const { data: membership, error: membershipError } = await supabase.from("business_workspace_members")
-          .select("workspace_id,role").eq("user_id", user.id).order("joined_at", { ascending: true }).limit(1).maybeSingle();
-        if (membershipError) loadError = membershipError;
-        else if (membership) {
-          role = membership.role as "owner" | "admin" | "manager" | "member";
-          const { data: memberWorkspace, error: memberWorkspaceError } = await supabase.from("business_workspaces")
-            .select(workspaceFields).eq("id", membership.workspace_id).maybeSingle();
-          if (memberWorkspaceError) loadError = memberWorkspaceError;
-          else data = memberWorkspace;
-        }
-      }
+      const access = await getAccessibleBusinessWorkspaces(supabase, user.id);
+      const selected = chooseActiveBusinessWorkspace(
+        access.workspaces,
+        window.localStorage.getItem(ACTIVE_BUSINESS_WORKSPACE_KEY)
+      );
+      setWorkspaces(access.workspaces);
+      const loadError = access.error;
+      const data = selected;
+      const role = selected?.role || "owner";
+      if (selected) window.localStorage.setItem(ACTIVE_BUSINESS_WORKSPACE_KEY, selected.id);
       if (!active) return;
       if (loadError) setError("We couldn't load your business workspace. Please refresh and try again.");
       if (data) {
-        const item = data as Workspace & { owner_id: string };
+        const item = data as BusinessWorkspaceOption & Workspace;
         setWorkspaceRole(role);
         setIsWorkspaceOwner(item.owner_id === user.id);
         setWorkspace(item);
@@ -232,6 +230,7 @@ export default function BusinessWorkspacePage() {
             {workspace && isWorkspaceOwner && <Link href="/vendor/products" className="inline-flex rounded-full border border-white/20 px-4 py-2 text-sm font-bold text-white hover:bg-white/10">Manage products & services →</Link>}
             {workspace && isWorkspaceOwner && <Link href="/vendor/orders" className="inline-flex rounded-full border border-white/20 px-4 py-2 text-sm font-bold text-white hover:bg-white/10">Manage sales & orders →</Link>}
           </div>
+        <BusinessWorkspaceSwitcher workspaces={workspaces} value={workspace?.id || ""} onChange={() => window.location.reload()} />
         </div>
 
         {workspace && <section className="mt-6 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">

@@ -1120,3 +1120,38 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 3. Continue Business UI/API multi-workspace selector consistency checks and authenticated finance/invitation flows.
 4. Continue Work retry concurrency stress test.
 5. Keep all changes in reviewed draft PRs and validation only until explicit production rollout approval.
+
+
+
+### NBJ Business active workspace consistency — 2026-12-21
+
+- Replaced independent "owner workspace or earliest membership" lookup logic across the Business overview, enquiries, finance, connections, opportunities and team pages with one shared accessible-workspace resolver.
+- Added a shared active-workspace selector. The chosen workspace is retained in browser local storage and reused across Business pages; an invalid or stale selection falls back to the first workspace the signed-in account can access.
+- The resolver lists workspaces owned by the signed-in user and workspaces where the user has an active membership, retaining each workspace's role and profile fields.
+- Updated the team API to accept a selected workspace ID and verify the signed-in user owns or belongs to that workspace before returning team data or processing invitations/removals. A browser-stored ID is not treated as authorization.
+- Added unit tests for explicit workspace selection, stale-selection fallback and accounts with no accessible workspaces.
+- Source implementation only at this checkpoint. CI and authenticated multi-workspace browser verification (switching between two actual memberships, plus role-specific access checks) remain outstanding. No production database, payment, deployment or live invitation was changed.
+
+
+### Business workspace role-selection correction — 2026-12-21
+
+- Follow-up source review found that the connections and opportunities pages filtered member-only workspaces out of the selector, then silently selected another manager/owner workspace and overwrote the shared active-workspace choice. This could make the visible workspace selection inconsistent across Business pages.
+- Corrected both pages to show all accessible workspaces and preserve the selected workspace. When a member-only workspace is selected, the page now explains that management actions require owner/admin/manager access instead of silently switching the user's active workspace.
+- Changes committed on PR #64: `aa264b03323a6eafb9c9beb5444a3c51d18f1657` and `654cb28d4bdb963fcc625f9953f6d1a5037d410a`.
+- CI for the latest source commit is queued (run 50838645903); it has not yet passed. Authenticated multi-workspace browser verification remains outstanding. No production changes, merge or deployment occurred.
+
+
+### Business member-only workspace data isolation — 2026-12-21
+
+- Extended the active-workspace role correction to the Enquiries page: member-only workspace selection now shows a clear management-access message instead of relying on an RLS error.
+- Connections and Opportunities now clear previously displayed manager-workspace records when a member-only workspace is selected, preventing stale data from the previously selected workspace remaining visible under the new workspace context.
+- Source commits: `91717aeb0f166dbaad667559e68a7eaeefc12ba4`, `9ebd091550a6fbc2f79412c5f231ece2b79abf03`, `adfdbd605fecfc3285603d3191c17245d0248114`.
+- CI for these latest source changes is pending. Authenticated multi-workspace browser verification remains outstanding. No production changes, merge or deployment occurred.
+
+
+### NBJ Business workspace role-isolation CI result — 2026-12-21
+
+- Latest PR #64 source head `6fa5e11a8e46dc6b499713e5b723edd59ce628f2` completed GitHub CI successfully (run `50839418578`, job `Test, typecheck and build`: success).
+- The passing CI covers automated tests, TypeScript and production build for the workspace role-selection and member-only data-isolation changes.
+- This is source/CI validation only. Authenticated multi-workspace browser verification, including switching between actual memberships and confirming role-specific permissions, remains outstanding.
+- PR #64 remains draft/open/unmerged. No production database, live invitation, payment configuration or production deployment was changed.

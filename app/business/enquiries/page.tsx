@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
+import BusinessWorkspaceSwitcher from "@/components/business/BusinessWorkspaceSwitcher";
+import { ACTIVE_BUSINESS_WORKSPACE_KEY, chooseActiveBusinessWorkspace, getAccessibleBusinessWorkspaces, type BusinessWorkspaceOption } from "@/lib/business/workspaces";
 
 type Enquiry = {
   id: string;
@@ -26,13 +28,14 @@ const statusLabels: Record<Enquiry["status"], string> = {
 export default function BusinessEnquiriesPage() {
   const [loading, setLoading] = useState(true);
   const [workspaceId, setWorkspaceId] = useState("");
+  const [workspaces, setWorkspaces] = useState<BusinessWorkspaceOption[]>([]);
   const [businessName, setBusinessName] = useState("");
   const [enquiries, setEnquiries] = useState<Enquiry[]>([]);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [savingId, setSavingId] = useState("");
 
-  async function load() {
+  async function load(preferredWorkspaceId?: string) {
     setLoading(true);
     setError("");
     const supabase = createClient();
@@ -41,22 +44,24 @@ export default function BusinessEnquiriesPage() {
       window.location.assign("/account?next=/business/enquiries");
       return;
     }
-    let { data: workspace, error: workspaceError } = await supabase
-      .from("business_workspaces").select("id,business_name").eq("owner_id", user.id).maybeSingle();
-    if (!workspace && !workspaceError) {
-      const { data: membership, error: membershipError } = await supabase.from("business_workspace_members")
-        .select("role,business_workspaces(id,business_name)").eq("user_id", user.id)
-        .order("joined_at", { ascending: true }).limit(1).maybeSingle();
-      if (membershipError) workspaceError = membershipError;
-      else if (membership?.business_workspaces) workspace = membership.business_workspaces as unknown as typeof workspace;
-    }
-    if (workspaceError || !workspace) {
-      setError(workspaceError?.message || "No business workspace was found for this account.");
+    const access = await getAccessibleBusinessWorkspaces(supabase, user.id);
+    const preferredId = preferredWorkspaceId || window.localStorage.getItem(ACTIVE_BUSINESS_WORKSPACE_KEY);
+    const workspace = chooseActiveBusinessWorkspace(access.workspaces, preferredId);
+    setWorkspaces(access.workspaces);
+    if (access.error || !workspace) {
+      setError(access.error || "No business workspace was found for this account.");
       setLoading(false);
       return;
     }
     setWorkspaceId(workspace.id);
+    window.localStorage.setItem(ACTIVE_BUSINESS_WORKSPACE_KEY, workspace.id);
     setBusinessName(workspace.business_name);
+    if (workspace.role === "member") {
+      setEnquiries([]);
+      setError("This workspace is available to you as a member. A business owner, admin or manager role is required to access the enquiry inbox. Switch to a workspace where you have a management role.");
+      setLoading(false);
+      return;
+    }
     const { data, error: enquiryError } = await supabase
       .from("business_enquiries")
       .select("id,sender_name,sender_email,sender_phone,subject,message,status,created_at,email_notification_status")
@@ -97,13 +102,14 @@ export default function BusinessEnquiriesPage() {
       <section className="mt-6 rounded-3xl bg-slate-950 p-8 text-white">
         <p className="text-xs font-bold uppercase tracking-[.2em] text-teal-300">Customer connections</p>
         <h1 className="mt-3 text-3xl font-extrabold">Business enquiries</h1>
+        <BusinessWorkspaceSwitcher workspaces={workspaces} value={workspaceId} onChange={id => { void load(id); }} />
         <p className="mt-2 text-sm text-slate-300">{businessName || "Your business"} · Review messages sent through your public NBJ Business profile.</p>
       </section>
       {error && <p role="alert" className="mt-5 rounded-xl bg-rose-50 p-4 text-sm text-rose-700">{error}</p>}
       {notice && <p role="status" className="mt-5 rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800">{notice}</p>}
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
         <div><h2 className="text-xl font-extrabold text-slate-900">Received messages</h2><p className="mt-1 text-sm text-slate-500">{enquiries.length} {enquiries.length === 1 ? "enquiry" : "enquiries"}</p></div>
-        <button onClick={load} className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:border-teal-600">Refresh</button>
+        <button onClick={() => { void load(); }} className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:border-teal-600">Refresh</button>
       </div>
       {enquiries.length === 0 ? <div className="mt-5 rounded-2xl border border-slate-200 bg-white p-10 text-center"><h3 className="font-bold text-slate-900">No enquiries yet</h3><p className="mt-2 text-sm text-slate-500">When visitors contact your business through its public profile, their messages will appear here.</p></div> :
         <div className="mt-5 space-y-4">{enquiries.map(item => <article key={item.id} className="rounded-2xl border border-slate-200 bg-white p-6">
