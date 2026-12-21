@@ -1196,3 +1196,11 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 
 **Acceptance boundary**
 - The above is source review plus the previously recorded isolated database/RPC validations. It is not a full authenticated two-account browser test of candidate application → employer review → messaging → engagement offer → Paystack milestone payment → submission/review → payout. No real Paystack payment, payout transfer, production migration, merge or deployment was performed as part of this review.
+
+
+### NBJ Work notification constraint live-schema compatibility review — 2026-12-21
+
+- Read-only inspection of the production and isolated Supabase schemas confirmed that both currently define `customer_notifications_notification_type_check` with the seven existing values preserved by draft migration 0104; neither schema has yet been changed by that migration.
+- Read-only aggregation of existing notification rows found only `download_ready`, `order_paid` and `work_application` in production, and `account`, `order_paid` and `work_application` in the isolated project. No existing rows would be excluded by the proposed constraint.
+- PR #62 latest head CI run `50839297906` completed successfully; automated tests, TypeScript and production build passed. Migration 0104 remains transaction-tested in isolation only and has not been applied persistently to either project.
+- This confirms current-schema compatibility, not runtime message-notification delivery. PR #62 remains draft/open/unmerged; no production schema, message, payment or deployment was changed.
