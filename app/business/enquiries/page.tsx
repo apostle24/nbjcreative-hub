@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
+import BusinessWorkspaceSwitcher from "@/components/business/BusinessWorkspaceSwitcher";
+import { ACTIVE_BUSINESS_WORKSPACE_KEY, chooseActiveBusinessWorkspace, getAccessibleBusinessWorkspaces, type BusinessWorkspaceOption } from "@/lib/business/workspaces";
 
 type Enquiry = {
   id: string;
@@ -26,13 +28,14 @@ const statusLabels: Record<Enquiry["status"], string> = {
 export default function BusinessEnquiriesPage() {
   const [loading, setLoading] = useState(true);
   const [workspaceId, setWorkspaceId] = useState("");
+  const [workspaces, setWorkspaces] = useState<BusinessWorkspaceOption[]>([]);
   const [businessName, setBusinessName] = useState("");
   const [enquiries, setEnquiries] = useState<Enquiry[]>([]);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [savingId, setSavingId] = useState("");
 
-  async function load() {
+  async function load(preferredWorkspaceId?: string) {
     setLoading(true);
     setError("");
     const supabase = createClient();
@@ -41,21 +44,17 @@ export default function BusinessEnquiriesPage() {
       window.location.assign("/account?next=/business/enquiries");
       return;
     }
-    let { data: workspace, error: workspaceError } = await supabase
-      .from("business_workspaces").select("id,business_name").eq("owner_id", user.id).maybeSingle();
-    if (!workspace && !workspaceError) {
-      const { data: membership, error: membershipError } = await supabase.from("business_workspace_members")
-        .select("role,business_workspaces(id,business_name)").eq("user_id", user.id)
-        .order("joined_at", { ascending: true }).limit(1).maybeSingle();
-      if (membershipError) workspaceError = membershipError;
-      else if (membership?.business_workspaces) workspace = membership.business_workspaces as unknown as typeof workspace;
-    }
-    if (workspaceError || !workspace) {
-      setError(workspaceError?.message || "No business workspace was found for this account.");
+    const access = await getAccessibleBusinessWorkspaces(supabase, user.id);
+    const preferredId = preferredWorkspaceId || window.localStorage.getItem(ACTIVE_BUSINESS_WORKSPACE_KEY);
+    const workspace = chooseActiveBusinessWorkspace(access.workspaces, preferredId);
+    setWorkspaces(access.workspaces);
+    if (access.error || !workspace) {
+      setError(access.error || "No business workspace was found for this account.");
       setLoading(false);
       return;
     }
     setWorkspaceId(workspace.id);
+    window.localStorage.setItem(ACTIVE_BUSINESS_WORKSPACE_KEY, workspace.id);
     setBusinessName(workspace.business_name);
     const { data, error: enquiryError } = await supabase
       .from("business_enquiries")
@@ -97,6 +96,7 @@ export default function BusinessEnquiriesPage() {
       <section className="mt-6 rounded-3xl bg-slate-950 p-8 text-white">
         <p className="text-xs font-bold uppercase tracking-[.2em] text-teal-300">Customer connections</p>
         <h1 className="mt-3 text-3xl font-extrabold">Business enquiries</h1>
+        <BusinessWorkspaceSwitcher workspaces={workspaces} value={workspaceId} onChange={id => { void load(id); }} />
         <p className="mt-2 text-sm text-slate-300">{businessName || "Your business"} · Review messages sent through your public NBJ Business profile.</p>
       </section>
       {error && <p role="alert" className="mt-5 rounded-xl bg-rose-50 p-4 text-sm text-rose-700">{error}</p>}
