@@ -1120,3 +1120,14 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 3. Continue Business UI/API multi-workspace selector consistency checks and authenticated finance/invitation flows.
 4. Continue Work retry concurrency stress test.
 5. Keep all changes in reviewed draft PRs and validation only until explicit production rollout approval.
+
+
+
+### NBJ Business active workspace consistency — 2026-12-21
+
+- Replaced independent "owner workspace or earliest membership" lookup logic across the Business overview, enquiries, finance, connections, opportunities and team pages with one shared accessible-workspace resolver.
+- Added a shared active-workspace selector. The chosen workspace is retained in browser local storage and reused across Business pages; an invalid or stale selection falls back to the first workspace the signed-in account can access.
+- The resolver lists workspaces owned by the signed-in user and workspaces where the user has an active membership, retaining each workspace's role and profile fields.
+- Updated the team API to accept a selected workspace ID and verify the signed-in user owns or belongs to that workspace before returning team data or processing invitations/removals. A browser-stored ID is not treated as authorization.
+- Added unit tests for explicit workspace selection, stale-selection fallback and accounts with no accessible workspaces.
+- Source implementation only at this checkpoint. CI and authenticated multi-workspace browser verification (switching between two actual memberships, plus role-specific access checks) remain outstanding. No production database, payment, deployment or live invitation was changed.
