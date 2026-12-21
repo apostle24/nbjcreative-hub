@@ -39,12 +39,15 @@ export async function POST(request: Request) {
     }
     if (terms.length > 10000 || milestones.length < 1 || milestones.length > 20)
       return NextResponse.json({ ok: false, error: "Add between 1 and 20 milestones. Terms may not exceed 10,000 characters." }, { status: 400 });
-    if (startDate && !/^\d{4}-\d{2}-\d{2}$/.test(startDate) || targetDate && !/^\d{4}-\d{2}-\d{2}$/.test(targetDate))
+    if (startDate && !isValidDateOnly(startDate) || targetDate && !isValidDateOnly(targetDate))
       return NextResponse.json({ ok: false, error: "Enter valid project dates." }, { status: 400 });
     if (startDate && targetDate && targetDate < startDate)
       return NextResponse.json({ ok: false, error: "The target completion date must be on or after the start date." }, { status: 400 });
 
-    if (milestones.some(m => m.dueDate !== undefined && m.dueDate !== null && m.dueDate !== "" && typeof m.dueDate !== "string"))\n      return NextResponse.json({ ok: false, error: "Enter a valid due date for each milestone." }, { status: 400 });\n\n    const cleanMilestones = milestones.map((m, index) => ({
+    if (milestones.some(m => m.dueDate !== undefined && m.dueDate !== null && m.dueDate !== "" && typeof m.dueDate !== "string"))
+      return NextResponse.json({ ok: false, error: "Enter a valid due date for each milestone." }, { status: 400 });
+
+    const cleanMilestones = milestones.map((m, index) => ({
       title: typeof m.title === "string" ? m.title.trim() : "",
       description: typeof m.description === "string" ? m.description.trim() : "",
       amount: Number(m.amount),
