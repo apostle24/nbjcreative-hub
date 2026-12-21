@@ -1245,3 +1245,9 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 - Added unit tests for valid dates, leap days, impossible dates and malformed formats.
 - Source commits: helper `87fb465a6dde15bc8cbdbf5688e741c79d603cfd`, tests `3479a6562d9dd30eda6137d7c0e0815f29c8bee9`, API correction `ed0a490c24d8075781362ccf490d104cd381734b`.
 - PR #56 CI run `50838960970` is pending at this checkpoint. No production data, payment flow, merge or deployment was changed.
+
+
+### NBJ Work engagement date validation CI result — 2026-12-21
+
+- CI run `50838960970` completed successfully on source commit `ed0a490c24d8075781362ccf490d104cd381734b`: automated tests, TypeScript check and production build all passed.
+- The subsequent register-only commit does not change application source or tests. PR #56 remains draft/open/unmerged; no deployment or production change occurred.
