@@ -1139,3 +1139,11 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 - Corrected both pages to show all accessible workspaces and preserve the selected workspace. When a member-only workspace is selected, the page now explains that management actions require owner/admin/manager access instead of silently switching the user's active workspace.
 - Changes committed on PR #64: `aa264b03323a6eafb9c9beb5444a3c51d18f1657` and `654cb28d4bdb963fcc625f9953f6d1a5037d410a`.
 - CI for the latest source commit is queued (run 50838645903); it has not yet passed. Authenticated multi-workspace browser verification remains outstanding. No production changes, merge or deployment occurred.
+
+
+### Business member-only workspace data isolation — 2026-12-21
+
+- Extended the active-workspace role correction to the Enquiries page: member-only workspace selection now shows a clear management-access message instead of relying on an RLS error.
+- Connections and Opportunities now clear previously displayed manager-workspace records when a member-only workspace is selected, preventing stale data from the previously selected workspace remaining visible under the new workspace context.
+- Source commits: `91717aeb0f166dbaad667559e68a7eaeefc12ba4`, `9ebd091550a6fbc2f79412c5f231ece2b79abf03`, `adfdbd605fecfc3285603d3191c17245d0248114`.
+- CI for these latest source changes is pending. Authenticated multi-workspace browser verification remains outstanding. No production changes, merge or deployment occurred.
