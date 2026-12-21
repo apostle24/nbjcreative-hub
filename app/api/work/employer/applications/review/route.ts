@@ -89,9 +89,13 @@ export async function POST(request: Request) {
 
     const previousInterviewAt = application.interview_at ? new Date(application.interview_at).getTime() : null;
     const nextInterviewAt = saved.interview_at ? new Date(saved.interview_at).getTime() : null;
-    const hiringChanged = application.status !== saved.status || previousInterviewAt !== nextInterviewAt;
+    // The database trigger in migration 0075 sends one notification for each
+    // status transition. Send from this route only when the interview time
+    // changes without a status transition, avoiding duplicate inbox entries.
+    const statusChanged = application.status !== saved.status;
+    const interviewChanged = previousInterviewAt !== nextInterviewAt;
     let notificationSent = false;
-    if (hiringChanged) {
+    if (!statusChanged && interviewChanged) {
       const jobTitle = Array.isArray(job) ? job[0]?.title : job?.title;
       const statusLabel = status === "interviewing" ? "invited to interview" : status;
       const interviewDetail = status === "interviewing" && saved.interview_at
