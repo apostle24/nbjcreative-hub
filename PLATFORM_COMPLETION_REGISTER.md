@@ -1131,3 +1131,11 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 - Updated the team API to accept a selected workspace ID and verify the signed-in user owns or belongs to that workspace before returning team data or processing invitations/removals. A browser-stored ID is not treated as authorization.
 - Added unit tests for explicit workspace selection, stale-selection fallback and accounts with no accessible workspaces.
 - Source implementation only at this checkpoint. CI and authenticated multi-workspace browser verification (switching between two actual memberships, plus role-specific access checks) remain outstanding. No production database, payment, deployment or live invitation was changed.
+
+
+### Business workspace role-selection correction — 2026-12-21
+
+- Follow-up source review found that the connections and opportunities pages filtered member-only workspaces out of the selector, then silently selected another manager/owner workspace and overwrote the shared active-workspace choice. This could make the visible workspace selection inconsistent across Business pages.
+- Corrected both pages to show all accessible workspaces and preserve the selected workspace. When a member-only workspace is selected, the page now explains that management actions require owner/admin/manager access instead of silently switching the user's active workspace.
+- Changes committed on PR #64: `aa264b03323a6eafb9c9beb5444a3c51d18f1657` and `654cb28d4bdb963fcc625f9953f6d1a5037d410a`.
+- CI for the latest source commit is queued (run 50838645903); it has not yet passed. Authenticated multi-workspace browser verification remains outstanding. No production changes, merge or deployment occurred.
