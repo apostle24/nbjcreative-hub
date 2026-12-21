@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getPaystackMerchantCountry, getPaystackSupportedCurrencies, isPaystackCurrencySupported } from "@/lib/paystack-currency";
+import { isValidDateOnly } from "@/lib/work/date-validation";
 
 export const dynamic = "force-dynamic";
 
@@ -43,14 +44,14 @@ export async function POST(request: Request) {
     if (startDate && targetDate && targetDate < startDate)
       return NextResponse.json({ ok: false, error: "The target completion date must be on or after the start date." }, { status: 400 });
 
-    const cleanMilestones = milestones.map((m, index) => ({
+    if (milestones.some(m => m.dueDate !== undefined && m.dueDate !== null && m.dueDate !== "" && typeof m.dueDate !== "string"))\n      return NextResponse.json({ ok: false, error: "Enter a valid due date for each milestone." }, { status: 400 });\n\n    const cleanMilestones = milestones.map((m, index) => ({
       title: typeof m.title === "string" ? m.title.trim() : "",
       description: typeof m.description === "string" ? m.description.trim() : "",
       amount: Number(m.amount),
       sequence: index + 1,
-      due_date: typeof m.dueDate === "string" && m.dueDate ? m.dueDate : null
+      due_date: typeof m.dueDate === "string" && m.dueDate.trim() ? m.dueDate.trim() : null
     }));
-    if (cleanMilestones.some(m => m.title.length < 3 || m.title.length > 180 || !Number.isFinite(m.amount) || m.amount <= 0 || Math.round(m.amount * 100) !== m.amount * 100 || m.description.length > 5000))
+    if (cleanMilestones.some(m => m.title.length < 3 || m.title.length > 180 || !Number.isFinite(m.amount) || m.amount <= 0 || Math.round(m.amount * 100) !== m.amount * 100 || m.description.length > 5000 || (m.due_date !== null && !isValidDateOnly(m.due_date)) || (m.due_date !== null && startDate !== null && m.due_date < startDate) || (m.due_date !== null && targetDate !== null && m.due_date > targetDate)))
       return NextResponse.json({ ok: false, error: "Check each milestone title, description and amount." }, { status: 400 });
     const milestoneTotal = Math.round(cleanMilestones.reduce((sum, m) => sum + m.amount, 0) * 100);
     if (milestoneTotal !== Math.round(amount * 100))
