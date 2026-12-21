@@ -1175,3 +1175,14 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 - Refund approval uses a conditional claim before Paystack submission, a stable refund reference, settlement-conflict confirmation and the refund finalization RPC; uncertain network outcomes remain in processing for reconciliation rather than blindly retrying.
 - Vendor payout administration records approval/rejection and requires explicit confirmation that an external transfer already occurred before marking paid. Work payout source has the same external-transfer confirmation concept.
 - This is source review only. No live refund, payout, admin account, permission, production database or production configuration was changed. Authenticated admin browser testing and production operational checks remain separate.
+
+
+
+### NBJ Business active workspace consistency — 2026-12-21
+
+- Replaced the independent "owner workspace or earliest membership" lookup used by the Business overview, enquiries, finance, connections, opportunities and team pages with one shared accessible-workspace resolver.
+- Added a shared workspace selector. The signed-in user's chosen workspace ID is stored in browser local storage and reused when moving between Business pages. A stale or inaccessible selection falls back to the first workspace the account can access.
+- The resolver lists workspaces owned by the signed-in user and workspaces where the user has an active membership, preserving the membership role for each workspace.
+- Updated the team API to accept a selected workspace ID and verify that the signed-in user owns or belongs to that workspace before returning team data or processing invitations/removals. The browser's selected ID is not treated as authorization.
+- Added unit tests for explicit workspace selection, stale-selection fallback and accounts with no accessible workspaces.
+- This is a source-level implementation and unit-test addition. CI, authenticated multi-workspace browser testing (including switching between two actual memberships), role-specific access checks, and email delivery verification remain outstanding. No production database, payment, deployment, merge or live invitation was changed.
