@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   chooseActiveBusinessWorkspace,
   type BusinessWorkspaceOption
-} from "@/lib/business/workspaces";
+} from "../lib/business/workspaces";
 
 const workspaces: BusinessWorkspaceOption[] = [
   {
