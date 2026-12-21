@@ -12,13 +12,13 @@ export default function BusinessOpportunitiesPage(){
  const [title,setTitle]=useState(""),[kind,setKind]=useState("partnership"),[industry,setIndustry]=useState(""),[summary,setSummary]=useState(""),[description,setDescription]=useState(""),[country,setCountry]=useState(""),[city,setCity]=useState(""),[remote,setRemote]=useState(false),[currency,setCurrency]=useState("USD"),[min,setMin]=useState(""),[max,setMax]=useState(""),[expires,setExpires]=useState("");
  async function load(){setLoading(true);setError("");const s=createClient();const {data:{user}}=await s.auth.getUser();if(!user){window.location.assign("/account?next=/business/opportunities");return;}
  const access=await getAccessibleBusinessWorkspaces(s,user.id);
- const eligible=access.workspaces.filter(item=>item.role!=="member");
- const selected=chooseActiveBusinessWorkspace(eligible,window.localStorage.getItem(ACTIVE_BUSINESS_WORKSPACE_KEY));
- setWorkspaces(eligible);
+ const available=access.workspaces;
+ const selected=chooseActiveBusinessWorkspace(available,window.localStorage.getItem(ACTIVE_BUSINESS_WORKSPACE_KEY));
+ setWorkspaces(available);
  const w=selected?{id:selected.id,business_name:selected.business_name}:null;
  const e=access.error;
- if(e||!w){setError(e||"A business owner, admin or manager workspace is required.");setLoading(false);return;}
- setWorkspace(w.id);window.localStorage.setItem(ACTIVE_BUSINESS_WORKSPACE_KEY,w.id);setBusiness(w.business_name);const {data:list,error:le}=await s.from("business_opportunities").select("id,title,opportunity_type,summary,description,country,city,status,created_at").eq("workspace_id",w.id).order("created_at",{ascending:false});
+ if(e||!w){setError(e||"No accessible business workspace was found.");setLoading(false);return;}
+ setWorkspace(w.id);setBusiness(w.business_name);if(selected?.role==="member"){setError("This workspace is available to you as a member. A business owner, admin or manager role is required to manage opportunities. Switch to a workspace where you have a management role.");setLoading(false);return;}window.localStorage.setItem(ACTIVE_BUSINESS_WORKSPACE_KEY,w.id);const {data:list,error:le}=await s.from("business_opportunities").select("id,title,opportunity_type,summary,description,country,city,status,created_at").eq("workspace_id",w.id).order("created_at",{ascending:false});
  if(le){setError(le.message);setLoading(false);return;}setItems((list||[]) as Item[]);
  if(list?.length){const {data:a}=await s.from("business_opportunity_responses").select("id,opportunity_id,message,status,created_at").in("opportunity_id",list.map(x=>x.id)).order("created_at",{ascending:false});setAnswers((a||[]) as Answer[]);}else setAnswers([]);setLoading(false);}
  useEffect(()=>{void load();},[]);
