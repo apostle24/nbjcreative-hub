@@ -1251,3 +1251,12 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 
 - CI run `50838960970` completed successfully on source commit `ed0a490c24d8075781362ccf490d104cd381734b`: automated tests, TypeScript check and production build all passed.
 - The subsequent register-only commit does not change application source or tests. PR #56 remains draft/open/unmerged; no deployment or production change occurred.
+
+
+### NBJ Work date validation database compatibility edge case — 2026-12-21
+
+- Follow-up review found JavaScript accepts the ISO date `0000-01-01`, while PostgreSQL date input does not support year 0000. Without an explicit guard, this API edge case could reach the database and produce a database error instead of a clean validation response.
+- Updated the shared Work date-only validator to reject year 0000 and added a unit test.
+- Commits: validator `654bed2daab9e18db99f363d89ebbd628184ecda`; test `feb3244617291a9cde71c987b0b0a23b4b5a91fa`.
+- No workflow run or commit status was returned for the latest test commit at this checkpoint; CI is therefore not claimed as passed for this additional change. The previously passing CI run `50838960970` covered the earlier date-validation implementation.
+- No production database, payment, merge or deployment was changed.
