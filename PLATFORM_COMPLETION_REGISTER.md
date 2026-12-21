@@ -1120,3 +1120,13 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 3. Continue Business UI/API multi-workspace selector consistency checks and authenticated finance/invitation flows.
 4. Continue Work retry concurrency stress test.
 5. Keep all changes in reviewed draft PRs and validation only until explicit production rollout approval.
+
+
+### NBJ Work application notification deduplication — 2026-12-21
+
+- Source review found that migration 0075 already creates database-trigger notifications when a candidate applies, withdraws, or an employer changes a hiring status.
+- The employer review API also inserted a candidate notification for the same status transition, and the candidate withdrawal API also inserted an employer notification for the same withdrawal. Those paths could therefore create duplicate inbox entries.
+- Draft PR #62 removes the redundant route-level inserts and preserves the route notification only for an interview-time-only change where the status remains unchanged (the existing database trigger does not cover that case).
+- PR: https://github.com/apostle24/nbjcreative-hub/pull/62
+- Source change only. CI had not yet reported a run at the time of this entry. No database migration, production setting, payment, merge or deployment was performed.
+- NBJ Work application flow source review also confirmed public listing/search/filter, internal application submission with optional CV, employer application review, candidate profile/CV access endpoints, candidate withdrawal, hiring status and interview scheduling. These source findings are not proof that every authenticated browser/API journey or notification delivery is end-to-end verified.
