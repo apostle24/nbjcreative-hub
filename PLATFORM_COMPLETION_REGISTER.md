@@ -1260,8 +1260,6 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 - Commits: validator `654bed2daab9e18db99f363d89ebbd628184ecda`; test `feb3244617291a9cde71c987b0b0a23b4b5a91fa`.
 - No workflow run or commit status was returned for the latest test commit at this checkpoint; CI is therefore not claimed as passed for this additional change. The previously passing CI run `50838960970` covered the earlier date-validation implementation.
 - No production database, payment, merge or deployment was changed.
-
-
 ## Customer physical-order receipt confirmation — implementation draft — 2026-12-10
 
 **Scope and design**
@@ -1348,3 +1346,27 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 - Updated the in-progress service action to use explicit inline high-contrast teal/white colors, larger dimensions, stronger typography, and an uppercase action label so global button styles cannot make it blend into the page.
 - Source commit: fe9365ab4e759d410e9ee600a2e734a00c315a88.
 - Status: source change committed to PR #61 branch; CI and isolated preview deployment pending. No production changes.
+
+
+## 2026-12-21 — NBJ Work engagement date validation
+
+- Added a strict date-only validator that rejects impossible dates (for example, 2026-02-31) while accepting valid leap days.
+- The engagement API now validates start/target calendar dates, validates each optional milestone due date, and rejects milestone due dates outside the supplied project start/target range. Invalid non-string due-date values are rejected rather than silently discarded.
+- Added unit tests for valid dates, leap days, impossible dates and malformed formats.
+- Source commits: helper `87fb465a6dde15bc8cbdbf5688e741c79d603cfd`, tests `3479a6562d9dd30eda6137d7c0e0815f29c8bee9`, API correction `ed0a490c24d8075781362ccf490d104cd381734b`.
+- PR #56 CI run `50838960970` is pending at this checkpoint. No production data, payment flow, merge or deployment was changed.
+
+
+### NBJ Work engagement date validation CI result — 2026-12-21
+
+- CI run `50838960970` completed successfully on source commit `ed0a490c24d8075781362ccf490d104cd381734b`: automated tests, TypeScript check and production build all passed.
+- The subsequent register-only commit does not change application source or tests. PR #56 remains draft/open/unmerged; no deployment or production change occurred.
+
+
+### NBJ Work date validation database compatibility edge case — 2026-12-21
+
+- Follow-up review found JavaScript accepts the ISO date `0000-01-01`, while PostgreSQL date input does not support year 0000. Without an explicit guard, this API edge case could reach the database and produce a database error instead of a clean validation response.
+- Updated the shared Work date-only validator to reject year 0000 and added a unit test.
+- Commits: validator `654bed2daab9e18db99f363d89ebbd628184ecda`; test `feb3244617291a9cde71c987b0b0a23b4b5a91fa`.
+- No workflow run or commit status was returned for the latest test commit at this checkpoint; CI is therefore not claimed as passed for this additional change. The previously passing CI run `50838960970` covered the earlier date-validation implementation.
+- No production database, payment, merge or deployment was changed.
