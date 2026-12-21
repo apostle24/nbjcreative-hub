@@ -54,14 +54,6 @@ async function context(requestedWorkspaceId?: string) {
   }
   if (!workspaceId) return { error: NextResponse.json({ error: "No business workspace was found." }, { status: 404 }) };
   const { data: membership } = await admin.from("business_workspace_members")
-      .select("workspace_id,role,business_workspaces(id,business_name,owner_id)")
-      .eq("user_id", user.id).order("joined_at", {ascending:true}).limit(1).maybeSingle();
-    const joined = membership?.business_workspaces as unknown as {id:string;business_name:string;owner_id:string} | null;
-    if (joined) { workspaceId = joined.id; workspaceOwner = joined.owner_id; }
-  }
-  if (workspaceError) return { error: NextResponse.json({ error: "Could not load the workspace." }, { status: 500 }) };
-  if (!workspaceId) return { error: NextResponse.json({ error: "No business workspace was found." }, { status: 404 }) };
-  const { data: membership } = await admin.from("business_workspace_members")
     .select("role").eq("workspace_id", workspaceId).eq("user_id", user.id).maybeSingle();
   const role: TeamRole = user.id === workspaceOwner ? "owner" : ((membership?.role as TeamRole) || "member");
   return { user, admin, workspaceId, workspaceOwner, role };
