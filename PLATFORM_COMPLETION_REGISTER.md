@@ -1237,3 +1237,11 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 - Read-only aggregation of existing notification rows found only `download_ready`, `order_paid` and `work_application` in production, and `account`, `order_paid` and `work_application` in the isolated project. No existing rows would be excluded by the proposed constraint.
 - PR #62 latest head CI run `50839297906` completed successfully; automated tests, TypeScript and production build passed. Migration 0104 remains transaction-tested in isolation only and has not been applied persistently to either project.
 - This confirms current-schema compatibility, not runtime message-notification delivery. PR #62 remains draft/open/unmerged; no production schema, message, payment or deployment was changed.
+### NBJ Work engagement date validation — 2026-12-21
+
+- Source review found that engagement start and target dates were checked for string shape only, and optional milestone due dates were passed to the database without calendar or project-range validation.
+- Added a strict date-only validator that rejects impossible dates (for example, 2026-02-31) while accepting valid leap days.
+- The engagement API now validates start/target calendar dates, validates each optional milestone due date, and rejects milestone due dates outside the supplied project start/target range. Invalid non-string due-date values are rejected rather than silently discarded.
+- Added unit tests for valid dates, leap days, impossible dates and malformed formats.
+- Source commits: helper `87fb465a6dde15bc8cbdbf5688e741c79d603cfd`, tests `3479a6562d9dd30eda6137d7c0e0815f29c8bee9`, API correction `ed0a490c24d8075781362ccf490d104cd381734b`.
+- PR #56 CI run `50838960970` is pending at this checkpoint. No production data, payment flow, merge or deployment was changed.
