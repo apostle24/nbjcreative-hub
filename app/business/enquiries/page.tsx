@@ -56,6 +56,12 @@ export default function BusinessEnquiriesPage() {
     setWorkspaceId(workspace.id);
     window.localStorage.setItem(ACTIVE_BUSINESS_WORKSPACE_KEY, workspace.id);
     setBusinessName(workspace.business_name);
+    if (workspace.role === "member") {
+      setEnquiries([]);
+      setError("This workspace is available to you as a member. A business owner, admin or manager role is required to access the enquiry inbox. Switch to a workspace where you have a management role.");
+      setLoading(false);
+      return;
+    }
     const { data, error: enquiryError } = await supabase
       .from("business_enquiries")
       .select("id,sender_name,sender_email,sender_phone,subject,message,status,created_at,email_notification_status")
