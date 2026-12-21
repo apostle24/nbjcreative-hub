@@ -1175,3 +1175,24 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 - Refund approval uses a conditional claim before Paystack submission, a stable refund reference, settlement-conflict confirmation and the refund finalization RPC; uncertain network outcomes remain in processing for reconciliation rather than blindly retrying.
 - Vendor payout administration records approval/rejection and requires explicit confirmation that an external transfer already occurred before marking paid. Work payout source has the same external-transfer confirmation concept.
 - This is source review only. No live refund, payout, admin account, permission, production database or production configuration was changed. Authenticated admin browser testing and production operational checks remain separate.
+
+
+### NBJ Work application, messaging and paid-engagement source review — 2026-12-21
+
+**Application and private candidate information**
+- Candidate application insertion is constrained by RLS to the signed-in applicant, submitted status and a published job whose deadline has not passed; migration 0085 also blocks applying to the applicant's own employer listing.
+- Candidate CV files are stored in the private `work-candidate-files` bucket. The application trigger snapshots only a CV document owned by that applicant. Employer CV access is checked against the owner of the job's employer profile before a 60-second signed URL is issued.
+- Candidate-profile API access independently verifies that the signed-in user owns the employer profile for the application.
+
+**Hiring, notifications and messaging**
+- Employer review validates interview dates before ISO conversion, validates status transitions and uses a conditional update to avoid overwriting a concurrent review. Candidate withdrawal is similarly ownership-checked and conditional.
+- Migration 0075 already sends notifications for application creation, withdrawal and hiring-status changes. PR #62 removes duplicate route-level notifications while retaining the interview-time-only alert.
+- PR #62 migration 0104 adds the `work_message` notification type used by the existing private message API. Conversation access is restricted to the applicant and the employer who owns the listing; message sending checks both participants.
+
+**Paid-work engagement and milestones**
+- Engagement offers require the employer who owns the listing and an accepted application. Candidates must accept an offer before submitting work. Employers must fund milestones through Paystack; candidates can submit only paid milestones, and employer approval calls the database RPC that records the approval and creates freelancer earnings.
+- PR #56 hardens stale milestone checkout retry claims so only the compare-and-set winner deletes the previous checkout session. It also now validates engagement and milestone calendar dates. CI run `50838960970` passed tests, TypeScript and production build on the source commit; the PR remains draft/unmerged.
+- PR #57's payout RPC corrections passed isolated validation and CI. Payout requests reserve earnings; rejection releases the reservation; approval does not mark funds paid without external-transfer confirmation.
+
+**Acceptance boundary**
+- The above is source review plus the previously recorded isolated database/RPC validations. It is not a full authenticated two-account browser test of candidate application → employer review → messaging → engagement offer → Paystack milestone payment → submission/review → payout. No real Paystack payment, payout transfer, production migration, merge or deployment was performed as part of this review.
