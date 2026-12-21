@@ -3,6 +3,8 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
+import BusinessWorkspaceSwitcher from "@/components/business/BusinessWorkspaceSwitcher";
+import { ACTIVE_BUSINESS_WORKSPACE_KEY, chooseActiveBusinessWorkspace, getAccessibleBusinessWorkspaces, type BusinessWorkspaceOption } from "@/lib/business/workspaces";
 
 type Transaction = {
   id: string;
@@ -66,6 +68,7 @@ export default function BusinessFinancePage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [workspaceId, setWorkspaceId] = useState("");
+  const [workspaces, setWorkspaces] = useState<BusinessWorkspaceOption[]>([]);
   const [canManage, setCanManage] = useState(true);
   const [businessName, setBusinessName] = useState("");
   const [defaultCurrency, setDefaultCurrency] = useState("GHS");
@@ -105,29 +108,18 @@ export default function BusinessFinancePage() {
       window.location.assign("/account?next=/business/finance");
       return;
     }
-    let { data: workspace, error: workspaceError } = await supabase
-      .from("business_workspaces").select("id,business_name,default_currency").eq("owner_id", user.id).maybeSingle();
-    type WorkspaceRole = "owner" | "admin" | "manager" | "member";
-    let role: WorkspaceRole = "owner";
-    if (!workspace && !workspaceError) {
-      const { data: membership, error: membershipError } = await supabase.from("business_workspace_members")
-        .select("workspace_id,role").eq("user_id", user.id)
-        .order("joined_at", { ascending: true }).limit(1).maybeSingle();
-      if (membershipError) workspaceError = membershipError;
-      else if (membership) {
-        role = membership.role as WorkspaceRole;
-        const { data: memberWorkspace, error: memberWorkspaceError } = await supabase.from("business_workspaces")
-          .select("id,business_name,default_currency").eq("id", membership.workspace_id).maybeSingle();
-        if (memberWorkspaceError) workspaceError = memberWorkspaceError;
-        else workspace = memberWorkspace;
-      }
-    }
-    if (workspaceError || !workspace) {
-      setError(workspaceError?.message || "No business workspace was found. Create your NBJ Business workspace first.");
+    const access = await getAccessibleBusinessWorkspaces(supabase, user.id);
+    const preferredId = window.localStorage.getItem(ACTIVE_BUSINESS_WORKSPACE_KEY);
+    const workspace = chooseActiveBusinessWorkspace(access.workspaces, preferredId);
+    setWorkspaces(access.workspaces);
+    const role = workspace?.role || "member";
+    if (access.error || !workspace) {
+      setError(access.error || "No business workspace was found. Create your NBJ Business workspace first.");
       setLoading(false);
       return;
     }
     setWorkspaceId(workspace.id);
+    window.localStorage.setItem(ACTIVE_BUSINESS_WORKSPACE_KEY, workspace.id);
     setCanManage(role !== "member");
     setBusinessName(workspace.business_name);
     setDefaultCurrency(workspace.default_currency || "GHS");
@@ -289,6 +281,7 @@ export default function BusinessFinancePage() {
         <p className="mt-3 max-w-3xl text-sm leading-6 text-slate-300">{businessName} · Review income and expenses, manage budgets and understand your business cash position. Each currency is reported separately.</p>
         {!canManage && <p className="mt-3 rounded-xl bg-white/10 p-3 text-sm text-teal-100">View-only team access: you can review financial records and budgets, but cannot add, void or archive entries.</p>}
       </header>
+    <BusinessWorkspaceSwitcher workspaces={workspaces} value={workspaceId} onChange={() => { void load(); }} />
 
       {error && <p role="alert" className="mt-5 rounded-xl bg-rose-50 p-4 text-sm text-rose-700">{error}</p>}
       {notice && <p role="status" className="mt-5 rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800">{notice}</p>}
