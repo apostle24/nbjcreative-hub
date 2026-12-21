@@ -4,6 +4,11 @@ export type BusinessWorkspaceOption = {
   id: string;
   business_name: string;
   business_slug?: string | null;
+  description?: string | null;
+  website_url?: string | null;
+  contact_email?: string | null;
+  contact_phone?: string | null;
+  is_public?: boolean;
   default_currency?: string | null;
   industry?: string | null;
   city?: string | null;
@@ -22,11 +27,11 @@ export async function getAccessibleBusinessWorkspaces(
   const [ownedResult, membershipsResult] = await Promise.all([
     supabase
       .from("business_workspaces")
-      .select("id,business_name,business_slug,default_currency,industry,city,country,owner_id")
+      .select("id,business_name,business_slug,description,industry,country,city,website_url,contact_email,contact_phone,default_currency,is_public,owner_id")
       .eq("owner_id", userId),
     supabase
       .from("business_workspace_members")
-      .select("workspace_id,role,joined_at,business_workspaces(id,business_name,business_slug,default_currency,industry,city,country,owner_id)")
+      .select("workspace_id,role,joined_at,business_workspaces(id,business_name,business_slug,description,industry,country,city,website_url,contact_email,contact_phone,default_currency,is_public,owner_id)")
       .eq("user_id", userId)
       .order("joined_at", { ascending: true })
   ]);
