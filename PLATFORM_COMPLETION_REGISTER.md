@@ -1318,3 +1318,10 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 - User has already submitted the synthetic service order once; the order state is correctly `submitted` and the seller sees the waiting-for-customer-review state. This fix concerns the visibility of the action when an order is `in_progress`, including after a customer requests a revision and the vendor resumes work.
 - CI and preview visual verification for this latest button styling change are pending. The isolated preview has auto-deploy disabled; no deployment was triggered.
 - No production code, database, order, payment or configuration was changed.
+
+
+## 2026-12-21 — Vendor service submit button visibility hardening
+- User confirmed a delivery PDF was uploaded successfully in the isolated Vendor Centre test order, but reported that the final submit button was not visible.
+- Updated the in-progress service action to use explicit inline high-contrast teal/white colors, larger dimensions, stronger typography, and an uppercase action label so global button styles cannot make it blend into the page.
+- Source commit: fe9365ab4e759d410e9ee600a2e734a00c315a88.
+- Status: source change committed to PR #61 branch; CI and isolated preview deployment pending. No production changes.
