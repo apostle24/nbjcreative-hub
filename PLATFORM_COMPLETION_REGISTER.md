@@ -1284,3 +1284,9 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 
 - Correction to the preceding merge note: PR #65 head CI run `51041390625` completed successfully before/at merge. The separate push-triggered CI run on merge commit `bbf0a903ba6a34a67e5fa87e652eed16373c916e`, run `51070875769`, was still in progress at the time of this checkpoint. It is not yet recorded as passed.
 - PR #61 head CI run `50898359225` completed successfully. The PR branch is 3 commits behind `main`, diverged and currently reported not mergeable. Its description has been updated to reflect the completed authenticated preview test and the remaining integration/CI work.
+
+
+### NBJ Work application privilege merge-commit CI final status — 2026-12-22
+
+- Push-triggered CI run `51070875769` for merge commit `bbf0a903ba6a34a67e5fa87e652eed16373c916e` finished with conclusion `cancelled`; it is not a passing result.
+- The PR-head CI run `51041390625` remains successful and validated the PR changes before merge. No failing test is reported by the cancelled merge-commit run; the merge-commit run itself did not complete.
