@@ -1278,3 +1278,9 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 - CI run `51041390625` completed successfully after the merge; the PR-head CI run `51041390625` also completed with conclusion `success`.
 - Migration `0105_restrict_work_application_table_privileges.sql` is now present in the main codebase. It has **not** been applied to production or the isolated database; the ACL assertion was transactional and rolled back.
 - Production rollout remains pending explicit approval and an ordered migration application. No production deployment, database write, payment or payout was performed.
+
+
+### CI checkpoint clarification — 2026-12-22
+
+- Correction to the preceding merge note: PR #65 head CI run `51041390625` completed successfully before/at merge. The separate push-triggered CI run on merge commit `bbf0a903ba6a34a67e5fa87e652eed16373c916e`, run `51070875769`, was still in progress at the time of this checkpoint. It is not yet recorded as passed.
+- PR #61 head CI run `50898359225` completed successfully. The PR branch is 3 commits behind `main`, diverged and currently reported not mergeable. Its description has been updated to reflect the completed authenticated preview test and the remaining integration/CI work.
