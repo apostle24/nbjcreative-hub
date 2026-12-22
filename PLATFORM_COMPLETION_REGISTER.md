@@ -1270,3 +1270,11 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 - Isolated transactional privilege assertion passed: anon has no access; authenticated retains SELECT/INSERT; authenticated lacks UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER and MAINTAIN; service_role retains privileged access. The transaction was rolled back, so the validation database was not persistently changed.
 - Production and isolated persistent ACLs remain unchanged pending migration review, CI and explicit rollout approval.
 - PR and CI validation are pending at this checkpoint.
+
+
+### NBJ Work application privilege correction — merge and CI result — 2026-12-22
+
+- PR #65 was merged into `main` at merge commit `bbf0a903ba6a34a67e5fa87e652eed16373c916e`.
+- CI run `51041390625` completed successfully after the merge; the PR-head CI run `51041390625` also completed with conclusion `success`.
+- Migration `0105_restrict_work_application_table_privileges.sql` is now present in the main codebase. It has **not** been applied to production or the isolated database; the ACL assertion was transactional and rolled back.
+- Production rollout remains pending explicit approval and an ordered migration application. No production deployment, database write, payment or payout was performed.
