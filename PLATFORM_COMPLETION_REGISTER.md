@@ -1378,3 +1378,11 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 - Updated the in-progress service action to use explicit inline high-contrast teal/white colors, larger dimensions, stronger typography, and an uppercase action label so global button styles cannot make it blend into the page.
 - Source commit: fe9365ab4e759d410e9ee600a2e734a00c315a88.
 - Status: source change committed to PR #61 branch; CI and isolated preview deployment pending. No production changes.
+
+### NBJ Work core table privilege review — 2026-12-22
+
+- Read-only production ACL inventory found excessive table-level privileges on multiple public tables. This is not evidence that standard PostgREST CRUD bypasses RLS; however, RLS does not govern table-level privileges such as TRUNCATE, REFERENCES, TRIGGER or MAINTAIN.
+- Reviewed the existing RLS policies and direct application operations for NBJ Work candidate documents, candidate profiles, employer profiles and job posts. Existing user flows require candidate-document SELECT/INSERT/DELETE; candidate-profile SELECT/INSERT/UPDATE; employer-profile SELECT/INSERT/UPDATE; and job-post SELECT/INSERT/UPDATE. Existing RLS policies also preserve the admin/owner restrictions and the public read paths. The migration retains DELETE grants on candidate/employer profiles and job posts where existing RLS policies permit the action.
+- Added migration `0106_restrict_work_core_table_privileges.sql`: revoke broad anon/authenticated table grants and restore only the required table operations; anon retains SELECT only on candidate profiles, employer profiles and job posts, with row visibility still governed by RLS. Candidate document metadata remains unavailable to anon.
+- Isolated transactional privilege assertions passed for migrations 0105 and 0106 together. Assertions confirmed the required authenticated operations remain available, anon receives only the intended public reads, and excessive privileges are absent. The transaction was rolled back; no persistent isolated changes were made.
+- Production ACLs and deployment remain unchanged. Migration 0106 is a proposed source correction only; CI, PR review and migration-order reconciliation are still required. Academy, Marketplace and Business tables were not changed.
