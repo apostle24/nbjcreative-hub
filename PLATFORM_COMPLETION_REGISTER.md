@@ -1260,3 +1260,13 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 - Commits: validator `654bed2daab9e18db99f363d89ebbd628184ecda`; test `feb3244617291a9cde71c987b0b0a23b4b5a91fa`.
 - No workflow run or commit status was returned for the latest test commit at this checkpoint; CI is therefore not claimed as passed for this additional change. The previously passing CI run `50838960970` covered the earlier date-validation implementation.
 - No production database, payment, merge or deployment was changed.
+
+
+## NBJ Work application table least-privilege correction — 2026-12-22
+
+- Production and isolated Supabase inspection found that `work_job_applications` had inherited broad default table ACLs for `authenticated`. The effective privileges included INSERT and SELECT (required), but also TRUNCATE, REFERENCES, TRIGGER and MAINTAIN (not required); UPDATE and DELETE were already unavailable.
+- RLS was enabled and the existing policies correctly constrained application SELECT and INSERT rows. RLS does not govern TRUNCATE, so the extra table-level privilege was an unnecessary security exposure.
+- Added migration `0105_restrict_work_application_table_privileges.sql` on branch `fix/work-applications-least-privilege`. It revokes all table privileges from anon/authenticated, then grants authenticated only SELECT and INSERT, and preserves service_role's privileged access. Existing RLS policies and application workflow logic are unchanged.
+- Isolated transactional privilege assertion passed: anon has no access; authenticated retains SELECT/INSERT; authenticated lacks UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER and MAINTAIN; service_role retains privileged access. The transaction was rolled back, so the validation database was not persistently changed.
+- Production and isolated persistent ACLs remain unchanged pending migration review, CI and explicit rollout approval.
+- PR and CI validation are pending at this checkpoint.
