@@ -1502,3 +1502,33 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 - Controlled seller payout acceptance remains outstanding because the seller must supply their own payout destination and any actual transfer must be separately authorised and verified.
 - Adversarial file-content/magic-byte testing and concurrent upload-limit testing remain hardening items.
 - Existing payout amounts are gross paid-sales balances before fees, refunds, taxes or adjustments; do not describe them as net earnings or automatic transfers.
+
+
+### NBJ Work production journey and security review — 2026-12-23
+
+**Scope reviewed:** public opportunity discovery and detail/application UI; employer profile and listing management; employer application inbox and review endpoint; candidate withdrawal; engagement offer response; milestone payment and review routes; live production Work RLS policies, table grants, notification triggers, RPC security configuration and aggregate live journey counts. Read-only review only; no production rows, payment records, payout details, settings or application code were changed.
+
+**Existing implementation confirmed in source**
+- Candidate journey: browse published opportunities, view detail, authenticate, attach an optional saved CV, submit a cover letter, and view/withdraw own applications.
+- Employer journey: maintain an employer profile, submit verification evidence, create draft opportunities, publish/close listings, view applications, inspect candidate profile/CV and update hiring status.
+- Hiring transitions are constrained; accepted/rejected decisions are final in the review route, and interview status requires a future date/time.
+- New applications, status changes and withdrawals are notified through the existing Work database trigger. The review route only sends an extra notification when interview scheduling changes without a status transition.
+- Accepted applications can progress to engagement offers, candidate acceptance/decline, employer-funded Paystack milestones, candidate submissions, employer approval/revision, and freelancer earnings/payout request flows.
+
+**Live production evidence**
+- 2 verified employer profiles.
+- 1 published opportunity.
+- 3 applications: 2 submitted and 1 accepted.
+- 1 engagement offer and 1 planned/unpaid milestone.
+- No milestone payments, freelancer earnings or Work payout requests yet. The existing offered GHS 10 test engagement remains untouched.
+- RLS is enabled on all 11 reviewed Work tables. Authenticated/anon table grants are restricted: applications have INSERT/SELECT only; messages, engagements, milestones, payments and earnings have SELECT only; payout methods and payout requests have no direct anon/authenticated table grants. Candidate/employer profiles and job posts retain their intended owner/public read and owner-write access under RLS.
+- Application submission policy requires the signed-in applicant, published job, non-expired deadline, submitted status and a different employer owner. Employer review and candidate withdrawal routes independently verify ownership and use conditional updates to avoid stale concurrent status changes.
+- Work application notification trigger is installed for insert and status updates; its SECURITY DEFINER function has an empty search_path and no anon/authenticated execute grant.
+- All reviewed Work tables have RLS enabled but not FORCE RLS. This is not by itself a demonstrated exposure because browser grants and row policies are restricted; do not apply FORCE or broaden/revoke policies without a specific bypass finding.
+
+**Current completion status**
+- Source/database review found no confirmed defect requiring a Work production migration or code change.
+- The live data demonstrates the hiring funnel has been used, but does not demonstrate the complete paid milestone journey. The accepted GHS 10 offer has a planned/unpaid milestone and was not modified.
+- Full candidate-to-employer-to-funded milestone-to-approved completion-to-freelancer payout acceptance remains pending a controlled run with separate authorised employer and candidate accounts. Do not create another payment or alter the existing offer as part of this review.
+- No existing working Marketplace Paystack checkout or Academy flow was touched.
+- This is a source/catalog/data-state review, not a fresh authenticated two-account browser E2E test.
