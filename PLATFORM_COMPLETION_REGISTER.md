@@ -1454,3 +1454,12 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 - Isolated transactional assertions passed: anon cannot read/insert; authenticated can read and update only `read_at`, cannot insert/delete or update the customer/vendor ownership columns; service_role retains insert access. The transaction was rolled back.
 - CI run `51360356294` passed automated tests, TypeScript and production build. The first isolated assertion attempt referenced a non-existent `user_id` column; schema inspection identified the actual `customer_id` and `vendor_id` columns, and the corrected assertions passed. No persistent isolated changes were made.
 - No production database, customer data, notification rows, Render service or deployment was changed. The original PR branch became non-mergeable after `main` advanced; this corrected branch is based on current `main` and preserves the same migration and evidence.
+
+
+### NBJ shared catalogue and wishlist table privilege review — 2026-12-23
+
+- Read-only production review confirmed categories has public active-category SELECT and an authenticated admin-manage RLS policy. Current storefront, product detail and admin product editor use category reads; migration/seed code creates or updates categories outside browser roles. The migration retains authenticated CRUD grants for the existing admin RLS capability while limiting anon to SELECT.
+- Reviewed the customer wishlist page and product detail save/remove controls. Browser operations are SELECT, INSERT and DELETE only; the existing RLS policies scope rows to the signed-in customer. No client UPDATE operation was found.
+- Added migration 0114_restrict_category_wishlist_table_privileges.sql: remove broad direct privileges from PUBLIC, anon and authenticated; retain category SELECT for anon/authenticated and category CRUD for authenticated (still governed by existing admin RLS); retain wishlist SELECT/INSERT/DELETE for authenticated only. Existing RLS policies are unchanged.
+- Isolated transactional privilege assertions passed for both tables: public category reads and authenticated admin CRUD grants remain; anonymous category mutation is absent; wishlist access remains authenticated SELECT/INSERT/DELETE only. The transaction was rolled back. This validates grants, not an authenticated browser journey.
+- No production database, catalogue data, wishlist records, Render service or deployment was changed. Migration 0114 is source-only and awaits PR review/CI.
