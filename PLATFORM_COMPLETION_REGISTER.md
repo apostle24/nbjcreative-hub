@@ -1428,3 +1428,11 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 - Isolated transaction validation passed: migration statements compiled, the support notification type constraint was accepted, and both notification triggers were present within the test transaction. The transaction was rolled back. This was schema/trigger validation, not a simulated authenticated browser delivery test.
 - Existing support ticket ownership/RLS and reply policies are unchanged. No email notification is claimed; this correction adds in-app notifications to the existing notification centre.
 - No production database, customer data, notification rows, Render service or deployment was changed. Source PR review and CI are pending.
+
+
+### NBJ Work and support notification/privilege PR merge status — 2026-12-23
+
+- PR #66, “Restrict NBJ Work core table privileges,” is now merged into `main` (merge commit `a4de4ee29b36bd55dca9b53b6ea6bdaa3108fd96`). The PR's isolated transaction validation and CI passed. Migration 0106 remains source-only and has not been applied to production.
+- PR #70, “Add in-app notifications for NBJ support conversations,” is now merged into `main` (merge commit `09fa2d4f7eaec11921523475f333a54c51922265`). CI run `51352141863` completed successfully. Migration 0110 remains source-only and has not been applied to production. Notification delivery was validated at schema/trigger level in an isolated rolled-back transaction, not by an authenticated two-party browser test.
+- At the time of this review, GitHub reports no open pull requests for this repository. The previously reviewed PRs #65–#70 are merged; this records source-repository status only, not production rollout.
+- No production Supabase migration, Render deployment, Paystack operation, or customer-data change was performed as part of this status update.
