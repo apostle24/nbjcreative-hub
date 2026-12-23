@@ -1396,3 +1396,16 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 - Added migration `0107_restrict_business_core_table_privileges.sql` to revoke broad anon/authenticated table grants and restore only the operations above, while retaining existing RLS policies. The migration also corrects the enquiry email validation expression. No RLS policy or Marketplace/Academy table was changed.
 - Isolated transactional validation passed: the migration compiled; valid email pattern assertion passed; public workspace SELECT remained; anonymous finance access and workspace writes were absent; required authenticated budget/finance/workspace operations remained; direct membership mutation and excessive TRUNCATE privileges were absent. The transaction was rolled back; no persistent isolated changes were made.
 - Production remains unchanged. This is a source correction under review only; CI, PR review and migration-order reconciliation are still required before any production rollout.
+
+
+### NBJ Admin Centre support and payout privilege review — 2026-12-23
+
+- Reviewed the live RLS policies and direct application usage for `support_messages`, `support_replies`, `vendor_payout_requests` and `academy_instructor_payout_requests`.
+- Found broad anonymous table grants on support and vendor payout tables despite RLS policies being limited to authenticated users; support tables also had excessive direct table privileges for authenticated users. RLS is still the row boundary, but it does not govern table-level operations such as TRUNCATE.
+- Confirmed current support UI requires authenticated ticket SELECT/INSERT/UPDATE and reply SELECT/INSERT. Existing RLS limits ticket reads/creation to ticket owners and administration to `is_admin()`; reply policies limit read/send to ticket owners and administrators.
+- Confirmed vendor payout requests are created by the authenticated `request_vendor_payout` RPC and vendors directly read their own request history; admin review uses server-side service-role routes. Academy payout requests are similarly RPC-created and owner-read only; admin finance uses server-side service-role routes.
+- Added migration `0108_restrict_admin_support_payout_privileges.sql`: removes anonymous access and unnecessary direct mutation privileges, restoring only support ticket SELECT/INSERT/UPDATE, support reply SELECT/INSERT, and vendor/Academy payout request SELECT for authenticated users. Existing RLS policies and RPC flows are unchanged.
+- Isolated transactional assertions passed for support and vendor payout grants. The transaction was rolled back. The isolated validation snapshot does not contain `academy_instructor_payout_requests`, so the migration guards that optional table and its Academy-specific grant assertion remains unverified in this snapshot; the production table was confirmed present during the read-only inventory.
+- No production data, grants, settings or deployment were changed.
+- Separate existing support workflow gap remains: no confirmed automatic customer/admin notification when a support ticket or reply is submitted. This is not included in this ACL migration and needs a separate decision/implementation.
+- Admin source review continues for the remaining privileged endpoints and database RPCs; this entry does not claim the entire Admin Centre is fully verified.
