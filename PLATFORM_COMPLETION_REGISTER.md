@@ -1409,3 +1409,12 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 - No production data, grants, settings or deployment were changed.
 - Separate existing support workflow gap remains: no confirmed automatic customer/admin notification when a support ticket or reply is submitted. This is not included in this ACL migration and needs a separate decision/implementation.
 - Admin source review continues for the remaining privileged endpoints and database RPCs; this entry does not claim the entire Admin Centre is fully verified.
+
+
+### NBJ account profile table privilege review — 2026-12-23
+
+- Read-only production review found broad table-level grants on `public.profiles` for both `anon` and `authenticated`, including INSERT, DELETE, TRUNCATE, REFERENCES, TRIGGER and MAINTAIN. This is not evidence of a successful unauthorized write through standard PostgREST; the existing RLS policies still constrain ordinary row access, but the table grants exceed the direct profile editor's requirements.
+- Reviewed the live profile RLS policies and source usage. The customer profile editor directly reads profile rows and updates only `full_name` and `phone_number`. Account creation and trusted role/email synchronization do not require ordinary authenticated or anonymous table INSERT/UPDATE access.
+- Prepared migration `0109_restrict_profile_table_privileges.sql`: revoke all direct table privileges from anon/authenticated, restore authenticated SELECT, and grant column-level UPDATE only on `full_name` and `phone_number`. Existing RLS policies remain unchanged.
+- Isolated transaction assertions passed: authenticated SELECT and the two required column updates remain available; anonymous SELECT and authenticated INSERT/DELETE/table-wide UPDATE, role UPDATE and email UPDATE are absent. The transaction was rolled back.
+- Production database and Render service remain unchanged. Migration 0109 is a proposed source correction only; no production migration, deployment or account change was performed.
