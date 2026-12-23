@@ -1480,3 +1480,25 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 - Added migration 0115_restrict_marketplace_commerce_table_privileges.sql: products retain anon/authenticated SELECT and authenticated INSERT/UPDATE/DELETE; orders, order_items and download_entitlements retain authenticated SELECT only; anon has no direct access to the latter three. Trusted service_role privileges are not changed by this migration. Existing RLS policies are unchanged.
 - Isolated transactional privilege assertions passed for all four tables: public product reads and authenticated vendor/admin product operations remain; customer order/item/entitlement reads remain; anonymous order/entitlement access and direct authenticated commerce mutations are absent; service-role order/entitlement writes remain. The transaction was rolled back. This is grant-level validation, not an end-to-end Marketplace test.
 - No production database, order, product, entitlement, payment, Render service or deployment was changed. Migration 0115 is source-only; CI passed on the reviewed migration commit. Existing user-confirmed Paystack checkout was not changed or retested.
+
+
+### Vendor Centre production security recheck — 2026-12-23
+
+**Scope reviewed:** live production RLS and table grants for vendor profiles, products, orders, order items, service deliverables, vendor payout methods and vendor payout requests; live vendor order, fulfilment and payout RPC definitions; current Vendor Centre seller, order, service-delivery and payout-detail routes. This was a read-only review. No application code, database rows, payout destination, migration, payment setting or production configuration was changed.
+
+**Live database findings**
+- RLS is enabled and forced on all seven reviewed tables.
+- Direct grants are restricted: authenticated users have SELECT on vendor profiles, orders and order items; product reads remain public for marketplace display and authenticated product writes remain governed by vendor/admin RLS policies; payout requests expose authenticated SELECT only.
+- No direct anon/authenticated table grants were found for service_deliverables or vendor_payout_methods. Their operations use protected server routes.
+- Live vendor RPCs `get_vendor_orders()`, `update_vendor_order_fulfillment(...)`, `update_vendor_service_fulfillment(...)`, `get_vendor_earnings()` and `request_vendor_payout(...)` are SECURITY DEFINER functions with an explicitly empty search_path and authenticated execution grants.
+- `get_vendor_orders()` filters by the purchase-time `order_items.vendor_id` snapshot and the signed-in owner of an approved vendor profile.
+- Physical and online-service fulfilment RPCs check the signed-in owner, approved vendor status, paid order and correct item type; service submission requires a delivery note and valid state transition. Physical shipment requires tracking information when marked shipped and prevents backwards transitions.
+- Payout requests lock the vendor profile row, require an approved vendor and saved destination with matching currency, check available paid-sales balance, reserve pending/approved/paid requests and snapshot payout destination details.
+- The service-deliverables API authenticates the seller, checks purchase-time item ownership, paid status and in-progress service state, enforces the 50 MB per-file and 10-file limits, and stores files in the private bucket. Payout-detail routes authenticate approved vendors and return masked destination references.
+
+**Status and boundaries**
+- No new production security defect was confirmed in this focused recheck; no migration or code change is indicated by the evidence reviewed.
+- The previously owner-confirmed Vendor Centre service-delivery test is not being repeated. This source/database review does not claim a new authenticated production two-account E2E test.
+- Controlled seller payout acceptance remains outstanding because the seller must supply their own payout destination and any actual transfer must be separately authorised and verified.
+- Adversarial file-content/magic-byte testing and concurrent upload-limit testing remain hardening items.
+- Existing payout amounts are gross paid-sales balances before fees, refunds, taxes or adjustments; do not describe them as net earnings or automatic transfers.
