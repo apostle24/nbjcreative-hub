@@ -1444,3 +1444,13 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 - Reviewed repository references: the only application read found is in the authenticated customer refund API route using the trusted service-role client to verify a processed provider event. Payment webhook fulfillment and payment processing also run through trusted server/database paths.
 - Added migration `0112_restrict_payment_event_table_privileges.sql`: revoke all direct privileges from PUBLIC, anon and authenticated, and retain full service-role access. Existing RLS policy is unchanged; service-role routes remain able to verify payment events.
 - No Marketplace checkout or Paystack flow was changed or retested. Production remains unchanged; isolated privilege assertions and CI are pending.
+
+
+### NBJ notification inbox table privilege review — 2026-12-23
+
+- Read-only production review found broad direct anon/authenticated privileges on `customer_notifications` and `vendor_notifications`, including direct notification creation/deletion and table-level privileges not required by browser clients. Existing RLS policies still govern row visibility, but do not remove unnecessary table-level privileges.
+- Reviewed account-wide and Vendor Centre notification page operations. Browser clients require SELECT and UPDATE of `read_at` only. Notification creation is handled by trusted server routes and SECURITY DEFINER database triggers, including the support notification triggers from migration 0110.
+- Added migration `0111_restrict_notification_table_privileges.sql`: revoke direct privileges from PUBLIC, anon and authenticated; restore authenticated SELECT and column-level UPDATE of `read_at`; retain full service-role access. Existing RLS policies are unchanged.
+- Isolated transactional assertions passed: anon cannot read/insert; authenticated can read and update only `read_at`, cannot insert/delete or update the customer/vendor ownership columns; service_role retains insert access. The transaction was rolled back.
+- CI run `51360356294` passed automated tests, TypeScript and production build. The first isolated assertion attempt referenced a non-existent `user_id` column; schema inspection identified the actual `customer_id` and `vendor_id` columns, and the corrected assertions passed. No persistent isolated changes were made.
+- No production database, customer data, notification rows, Render service or deployment was changed. The original PR branch became non-mergeable after `main` advanced; this corrected branch is based on current `main` and preserves the same migration and evidence.
