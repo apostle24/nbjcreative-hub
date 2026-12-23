@@ -1436,3 +1436,11 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 - PR #70, “Add in-app notifications for NBJ support conversations,” is now merged into `main` (merge commit `09fa2d4f7eaec11921523475f333a54c51922265`). CI run `51352141863` completed successfully. Migration 0110 remains source-only and has not been applied to production. Notification delivery was validated at schema/trigger level in an isolated rolled-back transaction, not by an authenticated two-party browser test.
 - At the time of this review, GitHub reports no open pull requests for this repository. The previously reviewed PRs #65–#70 are merged; this records source-repository status only, not production rollout.
 - No production Supabase migration, Render deployment, Paystack operation, or customer-data change was performed as part of this status update.
+
+
+### NBJ notification inbox table privilege review — 2026-12-23
+
+- Read-only production review found broad direct table grants on `customer_notifications` and `vendor_notifications` for anon and authenticated, including notification INSERT/DELETE and table-level TRUNCATE/REFERENCES/TRIGGER. Existing RLS policies limited row visibility and read-state updates, but did not remove unnecessary table-level privileges.
+- Reviewed the account-wide and Vendor Centre notification pages. Browser clients only need SELECT and UPDATE of `read_at`; notification creation is performed by trusted server-side routes or SECURITY DEFINER database triggers. The support notification triggers added in migration 0110 also create rows through SECURITY DEFINER functions.
+- Added migration `0111_restrict_notification_table_privileges.sql`: revoke all direct anon/authenticated/PUBLIC privileges, restore authenticated SELECT and column-level UPDATE of `read_at`, and preserve full service-role access. Existing RLS policies are unchanged.
+- Production remains unchanged. Isolated transaction assertions and CI are required before this source correction can be considered validated.
