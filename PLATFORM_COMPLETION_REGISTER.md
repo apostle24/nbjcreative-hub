@@ -1418,3 +1418,13 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 - Prepared migration `0109_restrict_profile_table_privileges.sql`: revoke all direct table privileges from anon/authenticated, restore authenticated SELECT, and grant column-level UPDATE only on `full_name` and `phone_number`. Existing RLS policies remain unchanged.
 - Isolated transaction assertions passed: authenticated SELECT and the two required column updates remain available; anonymous SELECT and authenticated INSERT/DELETE/table-wide UPDATE, role UPDATE and email UPDATE are absent. The transaction was rolled back.
 - Production database and Render service remain unchanged. Migration 0109 is a proposed source correction only; no production migration, deployment or account change was performed.
+
+
+### NBJ support ticket and reply notifications — 2026-12-23
+
+- Confirmed the support submission and two-way reply UI writes directly to `support_messages` and `support_replies`; the production database had no notification triggers on either table. Customers saw an immediate submit confirmation, but administrators had no confirmed automatic in-app alert for new tickets, and neither side had an alert when the other party replied.
+- Reviewed the existing `customer_notifications` table and notification centre. Its RLS allows recipients to read their own notifications and platform administrators to read admin alerts. The existing notification type constraint did not yet include support events.
+- Prepared migration `0110_support_ticket_reply_notifications.sql`: add `support_request` and `support_reply` notification types; notify every platform admin when a ticket is submitted; notify the customer when an admin replies; and notify platform admins when a customer replies. Notification creation runs through restricted SECURITY DEFINER trigger functions; no client insert grant is added.
+- Isolated transaction validation passed: migration statements compiled, the support notification type constraint was accepted, and both notification triggers were present within the test transaction. The transaction was rolled back. This was schema/trigger validation, not a simulated authenticated browser delivery test.
+- Existing support ticket ownership/RLS and reply policies are unchanged. No email notification is claimed; this correction adds in-app notifications to the existing notification centre.
+- No production database, customer data, notification rows, Render service or deployment was changed. Source PR review and CI are pending.
