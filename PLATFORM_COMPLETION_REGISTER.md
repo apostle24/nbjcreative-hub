@@ -1456,10 +1456,19 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 - No production database, customer data, notification rows, Render service or deployment was changed. The original PR branch became non-mergeable after `main` advanced; this corrected branch is based on current `main` and preserves the same migration and evidence.
 
 
+### NBJ Academy payment and notification table privilege review — 2026-12-23
+
+- Read-only production inspection confirmed academy_payment_transactions has only two authenticated SELECT RLS policies: students can read their own transactions and instructors can read transactions for their own courses. The payment initialization and verification routes use the trusted service-role client for transaction creation and status updates; instructor revenue uses authenticated SELECT. No browser payment write is required.
+- Read-only production inspection confirmed academy_notifications is recipient-scoped by RLS. The notification centre reads rows and updates only read_at; notification creation is performed by trusted database triggers. Existing trigger-driven Academy notifications must continue to work.
+- Added migration 0113_restrict_academy_payment_notification_privileges.sql: revoke direct privileges from PUBLIC, anon and authenticated on both tables; restore authenticated SELECT on Academy payment transactions; restore authenticated SELECT and column-level UPDATE on academy_notifications.read_at; retain full service_role privileges. Existing RLS policies and triggers are unchanged.
+- The isolated validation project does not contain either Academy table, so migration-level privilege assertions could not be run there. No substitute test against unrelated tables is claimed. Production catalog inspection and source-path review are complete; isolated validation remains pending a representative Academy schema snapshot.
+- No production database, Academy records, payment, notification state, Render service or deployment was changed. Migration 0113 is source-only and awaits PR review/CI; it does not change Academy checkout, payment verification, instructor revenue or notification UI logic.
+
+
 ### NBJ shared catalogue and wishlist table privilege review — 2026-12-23
 
 - Read-only production review confirmed categories has public active-category SELECT and an authenticated admin-manage RLS policy. Current storefront, product detail and admin product editor use category reads; migration/seed code creates or updates categories outside browser roles. The migration retains authenticated CRUD grants for the existing admin RLS capability while limiting anon to SELECT.
 - Reviewed the customer wishlist page and product detail save/remove controls. Browser operations are SELECT, INSERT and DELETE only; the existing RLS policies scope rows to the signed-in customer. No client UPDATE operation was found.
 - Added migration 0114_restrict_category_wishlist_table_privileges.sql: remove broad direct privileges from PUBLIC, anon and authenticated; retain category SELECT for anon/authenticated and category CRUD for authenticated (still governed by existing admin RLS); retain wishlist SELECT/INSERT/DELETE for authenticated only. Existing RLS policies are unchanged.
-- Isolated transactional privilege assertions passed for both tables: public category reads and authenticated admin CRUD grants remain; anonymous category mutation is absent; wishlist access remains authenticated SELECT/INSERT/DELETE only. The transaction was rolled back. This validates grants, not an authenticated browser journey.
-- No production database, catalogue data, wishlist records, Render service or deployment was changed. Migration 0114 is source-only and awaits PR review/CI.
+- Isolated transactional privilege assertions passed for both tables: public category reads and authenticated admin CRUD grants remain; anonymous category mutation is absent; wishlist access remains authenticated SELECT/INSERT/DELETE only. The transaction was rolled back. This is grant-level validation, not an authenticated browser journey.
+- No production database, catalogue data, wishlist records, Render service or deployment was changed. Migration 0114 is source-only; CI has passed. Production application remains pending approved release.
