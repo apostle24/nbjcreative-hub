@@ -1532,3 +1532,34 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 - Full candidate-to-employer-to-funded milestone-to-approved completion-to-freelancer payout acceptance remains pending a controlled run with separate authorised employer and candidate accounts. Do not create another payment or alter the existing offer as part of this review.
 - No existing working Marketplace Paystack checkout or Academy flow was touched.
 - This is a source/catalog/data-state review, not a fresh authenticated two-account browser E2E test.
+
+
+### Admin Centre production security review — 2026-12-24
+
+**Scope reviewed:** Admin dashboard and login authorization; product and review moderation; vendor and Work employer verification; support inbox and replies; Marketplace refund handling; Vendor, Work and Academy payout administration; platform audit log API; live production RLS, table grants, privileged RPC definitions and relevant trigger inventory. Read-only source and production catalog/data review. No production code, records, refunds, payouts, credentials, settings or migrations were changed.
+
+**Authorization and privileged actions**
+- The shared server-side `requirePlatformAdmin()` gate validates the Supabase session, the configured platform-owner email and the matching `profiles.role = 'admin'`. Reviewed privileged admin APIs use this gate, including refunds, payouts, Work verification, Academy finance, audit logs, users, vendor review and moderation.
+- The database `is_admin()` helper independently checks the authenticated user ID, admin profile role and same owner email. It has an empty search_path and returns only a boolean.
+- Reviewed finance and verification SECURITY DEFINER RPCs (`review_work_freelancer_payout`, `admin_review_work_employer_verification`, `admin_update_academy_payout`, `admin_reconcile_academy_earning`, `finalize_marketplace_refund`) have empty search_path and no anon/authenticated EXECUTE grant; execution is limited to service_role. The Work payout RPC also validates the supplied admin profile role; the HTTP API performs the stronger owner identity check before invoking it.
+- Vendor review uses an expected-status compare-and-set update to reject stale admin decisions. Work employer verification is processed through its protected admin API and database RPC.
+- Refund approval rechecks seller settlement exposure, claims the refund request before contacting Paystack, uses a stable refund reference and leaves ambiguous network outcomes in processing for reconciliation rather than blindly retrying. The UI distinguishes queued from processed refunds.
+- Vendor, Work and Academy payout APIs require explicit confirmation that an external transfer has already occurred before recording a payout as paid. These are manual external transfers; the platform does not initiate bank/mobile-money payouts.
+- Support ticket status changes are made under the admin RLS policy; support replies require the signed-in sender ID and an admin identity or ticket ownership as appropriate.
+- Platform and Academy finance audit tables are RLS-enabled and have no browser-role policies; their direct table grants are restricted to service_role. Admin audit access is through the owner-gated server API. Audit triggers are installed for Marketplace refund requests, Vendor payout methods/requests and Work freelancer payout methods/requests.
+
+**Live production data snapshot**
+- One profile has the admin role.
+- One support ticket and one support reply exist.
+- No Vendor payout requests, Work freelancer payout requests, Academy instructor payout requests or Marketplace refund requests currently exist.
+- `platform_audit_logs` currently contains zero rows. This is consistent with the absence of payout/refund requests in the live snapshot; it is not evidence that a live financial audit event has been exercised end-to-end.
+- Because there are no current payout/refund requests, approval, rejection, paid-settlement and Paystack refund acceptance paths were source/catalog reviewed but not exercised with live financial actions.
+
+**Separate least-privilege hardening finding**
+- Production `product_reviews` and multiple Academy tables retain unnecessary anon/authenticated table-level `TRUNCATE`, `REFERENCES` and `TRIGGER` grants, despite RLS policies governing ordinary row access. RLS does not govern TRUNCATE, so these grants exceed the intended browser/API privilege surface and should be removed in a separately scoped, reviewed grant-hardening migration after confirming application dependencies. This review did not attempt a destructive operation, alter grants, or change the Academy module. The finding is recorded as a cross-cutting database hardening item, not as a confirmed successful API exploit.
+
+**Status and boundaries**
+- No confirmed Admin Centre authorization bypass or incorrect privileged RPC execute grant was found in the reviewed source/catalog evidence.
+- The owner-only gate and server-side admin APIs are supported by source inspection and live database privilege inspection; this is not a new authenticated browser test of every Admin Centre screen.
+- Real refund/payout state transitions remain untested because production contains no pending requests and no real money movement was authorized.
+- The broader anon/authenticated TRUNCATE/REFERENCES/TRIGGER grants remain an outstanding least-privilege hardening task. No production changes were made during this review.
