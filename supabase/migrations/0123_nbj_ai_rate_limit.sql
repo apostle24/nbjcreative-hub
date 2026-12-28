@@ -14,6 +14,8 @@ returns boolean language plpgsql security definer set search_path = '' as $$
 declare claimed integer;
 begin
  if p_user_id is null then return false; end if;
+ -- Retain only the current and recent usage buckets for this active user.
+ delete from public.nbj_ai_usage where user_id = p_user_id and hour_start < date_trunc('hour', now()) - interval '24 hours';
  insert into public.nbj_ai_usage as usage (user_id, hour_start, requests)
  values (p_user_id, date_trunc('hour', now()), 1)
  on conflict (user_id, hour_start) do update set requests = usage.requests + 1
