@@ -1569,4 +1569,5 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 - Authenticated navigation-only assistant UI and server endpoint added on the feature branch.
 - Persistent service-role-only hourly quota (10 requests per user), bounded request and response sizes, same-origin checks and provider timeout added.
 - No account data access, payment actions or production activation included.
-- Outstanding: moderation, automated security tests, CI/build verification, production migration approval, Render origin configuration and controlled live acceptance. No completion claim.
+- Input and output moderation now fail closed. Trusted-origin unit tests added; the previous CI run passed, and the latest commit still requires CI verification.
+- Production migration approval, trusted Render/custom-domain origin configuration, API credentials and controlled live acceptance remain outstanding. No production activation or completion claim.
