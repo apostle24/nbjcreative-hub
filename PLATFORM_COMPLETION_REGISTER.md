@@ -1632,3 +1632,9 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 - Updated the shared writing assistant wording and action label to disclose that supplied context is sent to the AI provider when generating a draft, advise against including sensitive details, and clarify that drafts are not saved, published or sent automatically.
 - Updated the verified NBJ Intelligence guide with the existing Business Enquiries and Business Opportunities routes and workflows.
 - No database, enquiry records, opportunity records, payments, payouts or existing publish/status workflows were changed. This change requires CI, merge, Render deployment and focused acceptance checks.
+
+
+### NBJ Intelligence — My Account and customer-support guidance (2026-12-29)
+- Expanded the assistant's verified knowledge with existing account sign-in/registration/reset, profile/settings, orders/downloads, Work applications, professional profile, notifications, support tickets and Help Centre routes.
+- Added grounded troubleshooting guidance for missing downloads, pending payments, refund requests, physical fulfilment and online-service delivery. The assistant is explicitly prevented from implying it can inspect private records, promise refunds, or perform account/financial actions.
+- No account UI, order, refund, payment, payout, support-ticket, database or migration workflow changed. Source review only; CI, production deployment and authenticated response quality remain to be verified.

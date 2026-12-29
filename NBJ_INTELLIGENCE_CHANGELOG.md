@@ -14,3 +14,11 @@
 - **Fallback:** General platform-wide prompts remain available on every page.
 - **Guardrails:** Prompts do not claim the assistant can see live catalogue results, user records, applications or account data. Users are asked to provide the facts needed for comparisons or personalised drafts. Existing chat API, authentication, quotas, provider configuration and session handling are unchanged.
 - **Verification status:** Source committed on branch `feat/nbj-intelligence-contextual-guidance`; PR and deployment pending. No database, payment or payout changes.
+
+
+## 2026-12-29 — My Account and customer-support guidance
+
+- Expanded NBJ Intelligence's verified platform guide with the existing account access, profile/settings, orders/downloads, Work applications, professional profile, notifications, support tickets and Help Centre routes.
+- Added practical, bounded guidance for missing downloads, pending payments, refunds, physical fulfilment and online-service delivery, while clearly distinguishing what the assistant cannot inspect or do.
+- Reinforced privacy boundaries: use only non-sensitive order references when seeking help; never request passwords, OTPs, PINs, card numbers or full banking details. Refund and payout outcomes are not guaranteed.
+- This is a knowledge-only improvement to the existing assistant. No account UI, order processing, refund, payment, payout, support-ticket, database or migration workflow was changed. Source review only; CI, deployment and authenticated response quality remain to be verified.
