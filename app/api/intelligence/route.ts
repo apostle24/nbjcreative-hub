@@ -49,7 +49,7 @@ export async function POST(request: Request) {
     const result = await admin.rpc("claim_nbj_ai_request", { p_user_id: user.id });
     allowed = result.data; quotaError = result.error;
   } catch { quotaError = true; }
-  if (quotaError) return NextResponse.json({ error: "Assistant temporarily unavailable." }, { status: 503 });
+  if (quotaError) { console.error("NBJ AI quota failure"); return NextResponse.json({ error: "Assistant temporarily unavailable." }, { status: 503 }); }
   if (!allowed) return NextResponse.json({ error: "Hourly question limit reached." }, { status: 429 });
   try {
     const moderate = async (input: string) => {
@@ -59,7 +59,7 @@ export async function POST(request: Request) {
         body: JSON.stringify({ model: "omni-moderation-latest", input }),
         signal: AbortSignal.timeout(10000)
       });
-      if (!result.ok) throw new Error("Moderation unavailable");
+      if (!result.ok) { console.error("NBJ AI moderation HTTP", result.status); throw new Error("Moderation unavailable"); }
       const data = await result.json();
       if (typeof data.results?.[0]?.flagged !== "boolean") throw new Error("Invalid moderation result");
       return data.results[0].flagged as boolean;
@@ -69,15 +69,16 @@ export async function POST(request: Request) {
       method: "POST",
       headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY}`, "Content-Type": "application/json" },
       body: JSON.stringify({ model: process.env.NBJ_AI_MODEL || "gpt-4.1-mini", instructions, input: message, max_output_tokens: 400, store: false }),
-      signal: AbortSignal.timeout(15000)
+      signal: AbortSignal.timeout(30000)
     });
-    if (!response.ok) return NextResponse.json({ error: "Assistant temporarily unavailable." }, { status: 503 });
+    if (!response.ok) { console.error("NBJ AI response HTTP", response.status); return NextResponse.json({ error: "Assistant temporarily unavailable." }, { status: 503 }); }
     const result = await response.json();
     const answer = result.output?.flatMap((item: {content?: {type: string; text?: string}[]}) => item.content || []).filter((item: {type: string}) => item.type === "output_text").map((item: {text?: string}) => item.text || "").join("\n");
     if (!answer) return NextResponse.json({ error: "No response available." }, { status: 503 });
     if (await moderate(answer)) return NextResponse.json({ error: "I cannot provide that answer. Please contact Help & Support." }, { status: 400 });
     return NextResponse.json({ answer });
-  } catch {
+  } catch (error) {
+    console.error("NBJ AI upstream failure", error instanceof Error ? error.name : "unknown");
     return NextResponse.json({ error: "Assistant temporarily unavailable." }, { status: 503 });
   }
 }
