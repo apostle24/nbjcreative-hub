@@ -30,3 +30,11 @@
 - Each journey connects only relevant existing modules and gives a sensible sequence of next steps, while distinguishing user actions from things the assistant cannot do or verify.
 - Reinforces truthful drafting and avoids promises about listing publication, hiring, enrolment, certificates, business connections, order state or payouts.
 - Knowledge-only change; no UI, database, payment, payout, account or module workflow changed. Source review only; CI, deployment and user acceptance remain pending.
+
+
+## 2026-12-29 — Automated safety and provider-response regression tests
+- Extracted the NBJ Intelligence local screening predicate and provider answer normalizer into small deterministic helpers used by the API route.
+- Added unit tests for common sensitive-input and prompt-extraction patterns, ordinary user prompts, string responses, provider text-block responses and empty/unsupported content.
+- Provider text blocks are now joined with actual newline characters rather than a literal backslash-n sequence.
+- The existing GitHub Actions workflow already runs Vitest, TypeScript typecheck and production build for pull requests and main pushes; no second workflow was introduced.
+- These are limited regression checks, not comprehensive moderation or a live OpenRouter availability test. No database, payment, payout or product publishing flow changed.
