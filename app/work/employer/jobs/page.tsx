@@ -1,5 +1,7 @@
 "use client";
 
+import NBJWritingAssistant from "@/components/NBJWritingAssistant";
+
 import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
@@ -147,6 +149,7 @@ export default function EmployerJobsPage() {
         <label className="block text-sm font-semibold text-slate-700">Opportunity type *<select value={type} onChange={e=>setType(e.target.value)} className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3">{types.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
         <label className="block text-sm font-semibold text-slate-700">Work setting *<select value={workplace} onChange={e=>setWorkplace(e.target.value)} className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3"><option value="remote">Remote</option><option value="hybrid">Hybrid</option><option value="onsite">On-site</option></select></label>
         <label className="block text-sm font-semibold text-slate-700 md:col-span-2">Full description *<textarea required minLength={30} maxLength={12000} rows={7} value={description} onChange={e=>setDescription(e.target.value)} placeholder="Describe the responsibilities, requirements, skills and how to apply." className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 outline-none focus:border-teal-700"/></label>
+        <NBJWritingAssistant title="Draft this opportunity with NBJ Intelligence" task="Write a clear, inclusive job or opportunity description using only the facts supplied. Include responsibilities, essential requirements, desirable skills and application instructions where supported. Do not invent salary, benefits, location, employer claims or deadlines." context={`Opportunity title: ${title}\nType: ${type}\nWork setting: ${workplace}\nLocation: ${location}\nCountry: ${country}\nCompensation: ${salaryMin}–${salaryMax} ${currency}\nApplication details: ${applicationUrl} ${applicationEmail}`} onUse={setDescription}/>
         <label className="block text-sm font-semibold text-slate-700">City / location<input value={location} onChange={e=>setLocation(e.target.value)} placeholder="e.g. Accra or Anywhere" className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 outline-none focus:border-teal-700"/></label>
         <label className="block text-sm font-semibold text-slate-700">Country<input value={country} onChange={e=>setCountry(e.target.value)} placeholder="e.g. Ghana" className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 outline-none focus:border-teal-700"/></label>
         <label className="block text-sm font-semibold text-slate-700">Minimum compensation<input type="number" min="0" step="0.01" value={salaryMin} onChange={e=>setSalaryMin(e.target.value)} className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 outline-none focus:border-teal-700"/></label>

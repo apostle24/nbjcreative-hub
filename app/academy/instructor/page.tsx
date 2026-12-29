@@ -1,5 +1,7 @@
 "use client";
 
+import NBJWritingAssistant from "@/components/NBJWritingAssistant";
+
 import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
@@ -163,6 +165,7 @@ export default function AcademyInstructorPage() {
           <label className="block text-sm font-semibold text-slate-700 md:col-span-2">Course title *<input required minLength={4} maxLength={160} value={form.title} onChange={e=>update("title",e.target.value)} placeholder="e.g. Build Websites with AI" className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 outline-none focus:border-teal-700"/></label>
           <label className="block text-sm font-semibold text-slate-700 md:col-span-2">Short description<input maxLength={240} value={form.short_description} onChange={e=>update("short_description",e.target.value)} placeholder="A concise summary for the course catalogue" className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 outline-none focus:border-teal-700"/></label>
           <label className="block text-sm font-semibold text-slate-700 md:col-span-2">Full description<textarea rows={5} value={form.description} onChange={e=>update("description",e.target.value)} placeholder="What will students learn? Who is this course for? What will they be able to do?" className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 outline-none focus:border-teal-700"/></label>
+          <NBJWritingAssistant title="Build your course description with NBJ Intelligence" task="Create a compelling, accurate course description for learners. Explain who it is for, learning outcomes, topics and practical value. Use only supplied facts; do not invent accreditation, certificates, instructor credentials, guarantees or course contents." context={`Course title: ${form.title}\nShort description: ${form.short_description}\nCategory: ${form.category}\nLevel: ${form.level}\nLanguage: ${form.language}`} onUse={value=>update("description",value)}/>
           <label className="block text-sm font-semibold text-slate-700">Category<input value={form.category} onChange={e=>update("category",e.target.value)} placeholder="Technology, Business, Design..." className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3"/></label>
           <label className="block text-sm font-semibold text-slate-700">Course level<select value={form.level} onChange={e=>update("level",e.target.value)} className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3"><option value="beginner">Beginner</option><option value="intermediate">Intermediate</option><option value="advanced">Advanced</option><option value="all_levels">All levels</option></select></label>
           <label className="block text-sm font-semibold text-slate-700">Language<input value={form.language} onChange={e=>update("language",e.target.value)} className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3"/></label>
