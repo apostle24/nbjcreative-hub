@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import BusinessWorkspaceSwitcher from "@/components/business/BusinessWorkspaceSwitcher";
+import NBJWritingAssistant from "@/components/NBJWritingAssistant";
 import { ACTIVE_BUSINESS_WORKSPACE_KEY, chooseActiveBusinessWorkspace, getAccessibleBusinessWorkspaces, type BusinessWorkspaceOption } from "@/lib/business/workspaces";
 
 type Enquiry = {
@@ -34,6 +35,7 @@ export default function BusinessEnquiriesPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [savingId, setSavingId] = useState("");
+  const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
 
   async function load(preferredWorkspaceId?: string) {
     setLoading(true);
@@ -122,8 +124,18 @@ export default function BusinessEnquiriesPage() {
             </label>
           </div>
           <p className="mt-5 whitespace-pre-wrap text-sm leading-7 text-slate-700">{item.message}</p>
+          <div className="mt-5">
+            <NBJWritingAssistant
+              title="Draft a thoughtful reply with NBJ Intelligence"
+              task={`Write a professional, warm and helpful email reply to this business enquiry. Address the sender's question directly where possible. Do not invent prices, availability, delivery dates, guarantees or commitments. If key information is missing, ask a concise follow-up question. End with a suitable business sign-off.`}
+              context={`Enquiry subject: ${item.subject}\nCustomer message: ${item.message}\nBusiness name: ${businessName}\nDo not include or request private contact details in the reply.`}
+              useLabel="Use this reply draft"
+              onUse={draft => setReplyDrafts(current => ({ ...current, [item.id]: draft }))}
+            />
+          </div>
+          {replyDrafts[item.id] && <p className="mt-3 text-xs font-semibold text-teal-800">AI reply draft ready. Review it before sending; it has not been sent.</p>}
           <p className="mt-3 text-xs text-slate-500">Email alert: {item.email_notification_status === "sent" ? "Sent to business owner" : item.email_notification_status === "failed" ? "Delivery failed" : item.email_notification_status === "skipped" ? "Not configured" : "Pending"}</p>
-          <a href={"mailto:" + item.sender_email + "?subject=" + encodeURIComponent("Re: " + item.subject)} className="mt-5 inline-flex rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-bold text-white hover:bg-teal-700">Reply by email</a>
+          <a href={"mailto:" + item.sender_email + "?subject=" + encodeURIComponent("Re: " + item.subject) + (replyDrafts[item.id] ? "&body=" + encodeURIComponent(replyDrafts[item.id]) : "")} className="mt-5 inline-flex rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-bold text-white hover:bg-teal-700">{replyDrafts[item.id] ? "Open email with AI draft" : "Reply by email"}</a>
         </article>)}</div>}
     </div>
   </main>;
