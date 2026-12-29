@@ -19,7 +19,7 @@ export async function POST(request: Request) {
   if (!user) return NextResponse.json({ error: "Sign in to use NBJ Intelligence." }, { status: 401 });
   if (!process.env.OPENROUTER_API_KEY) return NextResponse.json({ error: "NBJ Intelligence is not configured yet." }, { status: 503 });
   if (Number(request.headers.get("content-length") || 0) > 12000) return NextResponse.json({ error: "Message too large." }, { status: 413 });
-  let body: { message?: unknown; history?: unknown; mode?: unknown; productType?: unknown; pageContext?: unknown } | null = null;
+  let body: { message?: unknown; history?: unknown; mode?: unknown; productType?: unknown; pageContext?: unknown; context?: unknown } | null = null;
   try {
     const reader = request.body?.getReader();
     if (!reader) throw new Error("Missing body");
@@ -42,8 +42,10 @@ export async function POST(request: Request) {
   const message = body?.message;
   if (typeof message !== "string" || !message.trim() || message.length > 1000) return NextResponse.json({ error: "Enter a message of up to 1000 characters." }, { status: 400 });
   const productMode = body?.mode === "product_description";
+  const writingMode = body?.mode === "writing";
+  const writingContext = typeof body?.context === "string" ? body.context.slice(0, 5000) : "";
   const pageContext = typeof body?.pageContext === "string" ? body.pageContext.slice(0, 120) : "";
-  if (body?.mode !== undefined && body.mode !== "chat" && !productMode) return NextResponse.json({ error: "Invalid assistant mode." }, { status: 400 });
+  if (body?.mode !== undefined && body.mode !== "chat" && !productMode && !writingMode) return NextResponse.json({ error: "Invalid assistant mode." }, { status: 400 });
   const productTypes = ["physical", "digital", "online_service"];
   if (productMode && (typeof body?.productType !== "string" || !productTypes.includes(body.productType))) return NextResponse.json({ error: "Invalid product type." }, { status: 400 });
   if (body?.history !== undefined && !Array.isArray(body.history)) return NextResponse.json({ error: "Invalid conversation." }, { status: 400 });
@@ -75,7 +77,7 @@ export async function POST(request: Request) {
     const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
       method: "POST",
       headers: { Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ model: "openrouter/free", messages: [{ role: "system", content: productMode ? productWritingInstructions : instructions }, ...(productMode ? [] : history), { role: "user", content: productMode ? `Product type: ${body?.productType}\nVendor-provided facts:\n${message}` : (pageContext ? `Current NBJ page: ${pageContext}\nUser question: ${message}` : message) }], max_tokens: productMode ? 500 : 1000 }),
+      body: JSON.stringify({ model: "openrouter/free", messages: [{ role: "system", content: productMode ? productWritingInstructions : writingMode ? `${instructions}\\n\\nTASK-SPECIFIC WRITING\\n${message}` : instructions }, ...(productMode || writingMode ? [] : history), { role: "user", content: productMode ? `Product type: ${body?.productType}\nVendor-provided facts:\n${message}` : (pageContext ? `Current NBJ page: ${pageContext}\nUser question: ${message}` : message) }], max_tokens: productMode ? 500 : writingMode ? 900 : 1000 }),
       signal: AbortSignal.timeout(30000)
     });
     if (!response.ok) { console.error("NBJ AI OpenRouter HTTP", response.status); return NextResponse.json({ error: "Assistant temporarily unavailable." }, { status: 503 }); }
