@@ -1563,3 +1563,11 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 - The owner-only gate and server-side admin APIs are supported by source inspection and live database privilege inspection; this is not a new authenticated browser test of every Admin Centre screen.
 - Real refund/payout state transitions remain untested because production contains no pending requests and no real money movement was authorized.
 - The broader anon/authenticated TRUNCATE/REFERENCES/TRIGGER grants remain an outstanding least-privilege hardening task. No production changes were made during this review.
+
+
+### NBJ Intelligence foundation (PR #91 — draft)
+- Authenticated navigation-only assistant UI and server endpoint added on the feature branch.
+- Persistent service-role-only hourly quota (10 requests per user), bounded request and response sizes, same-origin checks and provider timeout added.
+- No account data access, payment actions or production activation included.
+- Input and output moderation now fail closed. Trusted-origin unit tests added; the previous CI run passed, and the latest commit still requires CI verification.
+- Production migration approval, trusted Render/custom-domain origin configuration, API credentials and controlled live acceptance remain outstanding. No production activation or completion claim.
