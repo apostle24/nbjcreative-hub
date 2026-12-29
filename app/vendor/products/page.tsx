@@ -28,6 +28,9 @@ export default function VendorProductsPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [aiDraft, setAiDraft] = useState("");
+  const [aiError, setAiError] = useState("");
+  const [aiBusy, setAiBusy] = useState(false);
 
   async function loadProducts(vendorId: string) {
     const supabase = createClient();
@@ -61,6 +64,7 @@ export default function VendorProductsPage() {
   }, []);
 
   function edit(product: Product) {
+    setAiDraft(""); setAiError("");
     setEditing(product.id);
     setForm({ title: product.title, slug: product.slug, product_type: product.product_type ?? "digital", inventory_quantity: product.inventory_quantity == null ? "" : String(product.inventory_quantity), sku: product.sku ?? "", shipping_required: product.shipping_required ?? false, shipping_note: product.shipping_note ?? "", delivery_note: product.delivery_note ?? "", summary: product.summary ?? "",
       description: product.description ?? "", price: String(product.price), currency: product.currency });
@@ -68,7 +72,20 @@ export default function VendorProductsPage() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  function reset() { setEditing(null); setForm(empty); setCover(null); setFiles([]); }
+  function reset() { setAiDraft(""); setAiError(""); setEditing(null); setForm(empty); setCover(null); setFiles([]); }
+
+  async function draftDescription() {
+    const facts = [form.title && "Title: " + form.title, form.summary && "Summary: " + form.summary, form.description && "Vendor notes: " + form.description].filter(Boolean).join("\n").slice(0, 1000);
+    if (!facts.trim()) { setAiError("Enter a product title or some product details first."); return; }
+    setAiBusy(true); setAiError(""); setAiDraft("");
+    try {
+      const response = await fetch("/api/intelligence", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode: "product_description", productType: form.product_type, message: facts }) });
+      const data = await response.json();
+      if (!response.ok || typeof data.answer !== "string") throw new Error(data.error || "Could not draft a description.");
+      setAiDraft(data.answer);
+    } catch (error) { setAiError(error instanceof Error ? error.message : "Could not draft a description."); }
+    finally { setAiBusy(false); }
+  }
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -180,6 +197,12 @@ export default function VendorProductsPage() {
           {form.product_type === "physical" && <><label className="text-sm font-semibold text-slate-700">Available stock quantity *<input required type="number" min="0" step="1" value={form.inventory_quantity} onChange={e=>setForm(v=>({...v,inventory_quantity:e.target.value}))} className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm font-normal"/></label><label className="text-sm font-semibold text-slate-700">SKU (optional)<input value={form.sku} onChange={e=>setForm(v=>({...v,sku:e.target.value}))} className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm font-normal"/></label><label className="text-sm font-semibold text-slate-700 md:col-span-2">Shipping information<textarea rows={2} value={form.shipping_note} onChange={e=>setForm(v=>({...v,shipping_note:e.target.value}))} placeholder="Shipping regions, estimated dispatch and delivery times, or collection details" className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm font-normal"/></label></>}
           {form.product_type === "online_service" && <label className="text-sm font-semibold text-slate-700 md:col-span-2">How will you deliver this service? *<textarea required rows={3} value={form.delivery_note} onChange={e=>setForm(v=>({...v,delivery_note:e.target.value}))} placeholder="Explain what the customer receives and how you will deliver it online." className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm font-normal"/></label>}
           <label className="text-sm font-semibold text-slate-700 md:col-span-2">Full description<textarea rows={4} value={form.description} onChange={e=>setForm(v=>({...v,description:e.target.value}))} className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm font-normal"/></label>
+          <div className="md:col-span-2 rounded-xl border border-teal-700 bg-teal-50 p-4 text-slate-900">
+            <p className="text-sm">NBJ Intelligence can draft a description from the title, summary and notes you entered. Review the draft before using it.</p>
+            <button type="button" disabled={aiBusy} onClick={draftDescription} className="mt-3 rounded-lg bg-teal-800 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{aiBusy ? "Writing…" : "Help me write"}</button>
+            {aiError && <p role="alert" className="mt-2 text-sm text-red-700">{aiError}</p>}
+            {aiDraft && <div className="mt-3"><p className="text-sm font-bold">Suggested description</p><p className="mt-2 whitespace-pre-wrap text-sm">{aiDraft}</p><button type="button" onClick={()=>{setForm(v=>({...v,description:aiDraft}));setAiDraft("");}} className="mt-3 rounded-lg border border-teal-800 px-4 py-2 text-sm font-bold text-teal-900">Use this draft</button></div>}
+          </div>
           <label className="text-sm font-semibold text-slate-700">Cover image<input type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>setCover(e.target.files?.[0] ?? null)} className="mt-2 block w-full text-xs font-normal"/><span className="mt-1 block text-xs font-normal text-slate-400">JPG, PNG or WebP · up to 5 MB</span></label>
           <label className="text-sm font-semibold text-slate-700">Downloadable files (digital products)<input type="file" multiple accept=".pdf,.zip,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.csv,.txt" onChange={e=>setFiles(Array.from(e.target.files ?? []))} className="mt-2 block w-full text-xs font-normal"/><span className="mt-1 block text-xs font-normal text-slate-400">Up to 10 files · 50 MB each</span></label>
           {notice && <p role="status" className="rounded-xl bg-teal-50 p-3 text-sm text-teal-800 md:col-span-2">{notice}</p>}

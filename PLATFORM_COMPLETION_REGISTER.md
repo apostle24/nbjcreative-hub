@@ -1578,3 +1578,10 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 - Existing origin, authentication, request-size and database quota controls retained. Local heuristic screening replaces remote moderation for the proposed pilot; it is not equivalent to comprehensive moderation and requires review before public deployment.
 - Free capacity is shared and limited; do not treat as production-ready or a guaranteed service. Review provider privacy, model behavior and safety before public launch. Verify payout navigation and multi-turn behavior separately.
 - Production deployment and successful live assistant response remain unverified.
+
+### NBJ Intelligence phase one — in review
+
+- Added curated platform navigation knowledge and bounded recent conversation context (up to six messages; no persistent history).
+- Added vendor product description drafting from vendor-provided facts, with explicit review and use action. Existing product save/publish flow unchanged.
+- Uses existing authenticated, rate-limited OpenRouter free endpoint. No database migration. Automated CI and live acceptance pending.
+- OpenRouter free capacity remains shared and limited. Local screening is not comprehensive moderation; provider privacy and safety review remain outstanding. Do not send sensitive account data or treat generated product claims as verified.
