@@ -26,7 +26,7 @@ describe("NBJ Intelligence provider answer normalization", () => {
       { type: "text", text: "First paragraph." },
       { type: "image", image_url: "ignored" },
       { type: "text", text: "Second paragraph." }
-    ])).toBe("First paragraph.\\nSecond paragraph.");
+    ])).toBe("First paragraph.\nSecond paragraph.");
   });
 
   it("returns an empty string for missing or unsupported content", () => {
