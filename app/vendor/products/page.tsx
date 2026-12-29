@@ -17,7 +17,7 @@ const empty = { title: "", slug: "", product_type: "digital" as "physical" | "di
 const slugify = (s: string) => s.toLowerCase().trim().normalize("NFKD")
   .replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
-export default function renderAiDraft(source: string) {
+function renderAiDraft(source: string) {
   return source.split(/\\r?\\n/).map((line, index) => {
     const value = line.trim();
     if (!value) return <div key={index} className="h-2"/>;
@@ -30,7 +30,7 @@ export default function renderAiDraft(source: string) {
   });
 }
 
-function VendorProductsPage() {
+export default function VendorProductsPage() {
   const [loading, setLoading] = useState(true);
   const [vendor, setVendor] = useState<Vendor | null>(null);
   const [products, setProducts] = useState<Product[]>([]);
