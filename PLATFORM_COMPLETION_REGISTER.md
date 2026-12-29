@@ -1638,3 +1638,9 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 - Expanded the assistant's verified knowledge with existing account sign-in/registration/reset, profile/settings, orders/downloads, Work applications, professional profile, notifications, support tickets and Help Centre routes.
 - Added grounded troubleshooting guidance for missing downloads, pending payments, refund requests, physical fulfilment and online-service delivery. The assistant is explicitly prevented from implying it can inspect private records, promise refunds, or perform account/financial actions.
 - No account UI, order, refund, payment, payout, support-ticket, database or migration workflow changed. Source review only; CI, production deployment and authenticated response quality remain to be verified.
+
+
+### NBJ Intelligence — Goal-based cross-platform journeys (2026-12-29)
+- Added outcome-led journeys for selling, finding work/getting hired, learning/teaching, business growth/partnerships, buying/accessing purchases and account support.
+- The guide connects existing module routes in a practical sequence and explicitly separates user actions from assistant capabilities; it avoids claiming access to private records or promising business, hiring, learning, payment or payout outcomes.
+- Knowledge-only change. No UI, database, payment, payout, account or module workflow changed. Source review only; CI, Render deployment and user acceptance remain to be verified.

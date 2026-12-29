@@ -22,3 +22,11 @@
 - Added practical, bounded guidance for missing downloads, pending payments, refunds, physical fulfilment and online-service delivery, while clearly distinguishing what the assistant cannot inspect or do.
 - Reinforced privacy boundaries: use only non-sensitive order references when seeking help; never request passwords, OTPs, PINs, card numbers or full banking details. Refund and payout outcomes are not guaranteed.
 - This is a knowledge-only improvement to the existing assistant. No account UI, order processing, refund, payment, payout, support-ticket, database or migration workflow was changed. Source review only; CI, deployment and authenticated response quality remain to be verified.
+
+
+## 2026-12-29 — Goal-based cross-platform journeys
+
+- Expanded the verified platform guide with practical, outcome-led journeys for starting to sell, finding work/getting hired, learning/teaching, growing a business/finding partners, buying/accessing purchases and getting account help.
+- Each journey connects only relevant existing modules and gives a sensible sequence of next steps, while distinguishing user actions from things the assistant cannot do or verify.
+- Reinforces truthful drafting and avoids promises about listing publication, hiring, enrolment, certificates, business connections, order state or payouts.
+- Knowledge-only change; no UI, database, payment, payout, account or module workflow changed. Source review only; CI, deployment and user acceptance remain pending.
