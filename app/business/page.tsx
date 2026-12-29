@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import BusinessWorkspaceSwitcher from "@/components/business/BusinessWorkspaceSwitcher";
+import NBJWritingAssistant from "@/components/NBJWritingAssistant";
 import { ACTIVE_BUSINESS_WORKSPACE_KEY, chooseActiveBusinessWorkspace, getAccessibleBusinessWorkspaces, type BusinessWorkspaceOption } from "@/lib/business/workspaces";
 
 type BusinessOverview = {
@@ -272,6 +273,7 @@ export default function BusinessWorkspacePage() {
             <label className="text-sm font-semibold text-slate-700 sm:col-span-2">Business description
               <textarea rows={4} maxLength={3000} value={description} onChange={e=>setDescription(e.target.value)} className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 outline-none focus:border-teal-600" placeholder="What does your business do? Who do you serve?"/>
             </label>
+            <NBJWritingAssistant title="Create your business profile with NBJ Intelligence" task="Write a professional, welcoming public business profile description for NBJ Business. Explain the organisation purpose, services, customers and value clearly. Use only supplied details and do not invent history, credentials, locations, guarantees or results." context={`Business name: ${businessName}\nIndustry: ${industry}\nCountry: ${country}\nCity: ${city}\nWebsite: ${website}\nCurrent description or notes: ${description}`} onUse={setDescription}/>
             <label className="text-sm font-semibold text-slate-700">Industry
               <select value={industry} onChange={e=>setIndustry(e.target.value)} className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3">
                 <option value="">Select an industry</option>
