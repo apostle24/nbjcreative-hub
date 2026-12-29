@@ -1677,3 +1677,11 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 - Preserved public SELECT policies for published courses, published course reviews, published curriculum and preview lessons. Anonymous EXECUTE on the dedicated public certificate-verification function remains enabled.
 - Work tables remain restricted to intended public job/profile reads; no Work policy or grant was changed in this migration.
 - No course, student, certificate, payment, payout or Work records changed. This verifies database policy/grant state, not a new two-account browser acceptance test.
+
+
+### 2026-12-29 — NBJ Work public-profile column hardening (PR in review)
+- Source/catalog review found anonymous direct SELECT on `work_candidate_profiles`, which exposes the internal `user_id` column despite public candidate pages using the narrower `search_public_work_candidates` and `get_public_work_candidate` RPCs.
+- Public employer-profile SELECT also exposed the internal `owner_id` column. Public pages need only company identity, description, website/logo and verification fields; the opportunity page used `owner_id` only to detect the employer's own listing.
+- Prepared migration `0126_restrict_public_work_profile_columns.sql`: removes anonymous direct candidate-profile table reads while preserving the dedicated public candidate RPCs; changes anonymous employer-profile access to an explicit public-column grant; adds an authenticated-only boolean ownership helper so the opportunity page no longer requests the owner UUID.
+- Existing candidate/employer ownership RLS policies, job-application self-application database guard, private CV storage and employer application authorization remain in place.
+- **Status:** migration and focused page change prepared for review. Production application and post-migration privilege checks pending. No candidate, employer, application, CV, job or payment records changed.
