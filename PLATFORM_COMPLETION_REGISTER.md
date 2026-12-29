@@ -1571,3 +1571,10 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 - No account data access, payment actions or production activation included.
 - Input and output moderation now fail closed. Trusted-origin unit tests added; the previous CI run passed, and the latest commit still requires CI verification.
 - Production migration approval, trusted Render/custom-domain origin configuration, API credentials and controlled live acceptance remain outstanding. No production activation or completion claim.
+
+### NBJ Intelligence — OpenRouter free pilot (pending)
+
+- OpenRouter free router integration proposed after OpenAI quota failure. Uses only `openrouter/free`; no paid fallback or paid add-ons. OpenRouter key name verified on Render; value and live inference not verified.
+- Existing origin, authentication, request-size and database quota controls retained. Local heuristic screening replaces remote moderation for the proposed pilot; it is not equivalent to comprehensive moderation and requires review before public deployment.
+- Free capacity is shared and limited; do not treat as production-ready or a guaranteed service. Review provider privacy, model behavior and safety before public launch. Verify payout navigation and multi-turn behavior separately.
+- Production deployment and successful live assistant response remain unverified.
