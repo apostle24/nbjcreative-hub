@@ -13,7 +13,7 @@ type Job = {
  workplace_type:string; location:string|null; country:string|null;
  salary_min:number|string|null; salary_max:number|string|null; currency:string;
  application_deadline:string|null; application_url:string|null; application_email:string|null;
- employer:{company_name:string;company_slug:string;description:string|null;website_url:string|null;is_verified:boolean;owner_id:string}|null;
+ employer:{company_name:string;company_slug:string;description:string|null;website_url:string|null;is_verified:boolean}|null;
 };
 
 export default function WorkOpportunityPage() {
@@ -39,14 +39,17 @@ export default function WorkOpportunityPage() {
     if (active) setCandidateDocuments((docs || []) as CandidateDocument[]);
    }
    const {data,error}=await supabase.from("work_job_posts")
-    .select("id,title,slug,description,opportunity_type,workplace_type,location,country,salary_min,salary_max,currency,application_deadline,application_url,application_email,employer:work_employer_profiles(company_name,company_slug,description,website_url,is_verified,owner_id)")
+    .select("id,title,slug,description,opportunity_type,workplace_type,location,country,salary_min,salary_max,currency,application_deadline,application_url,application_email,employer:work_employer_profiles(company_name,company_slug,description,website_url,is_verified)")
     .eq("slug",params.slug).eq("status","published").maybeSingle();
    if(!active)return;
    if(error || !data)setError("This opportunity is unavailable or may have closed.");
    else {
     const loadedJob = data as unknown as Job;
     setJob(loadedJob);
-    if (user && loadedJob.employer?.owner_id === user.id) setIsOwnOpportunity(true);
+    if (user) {
+     const { data: ownsJob } = await supabase.rpc("is_work_job_owner", { p_job_id: loadedJob.id });
+     if (active && ownsJob === true) setIsOwnOpportunity(true);
+    }
    }
    setLoading(false);
   }
