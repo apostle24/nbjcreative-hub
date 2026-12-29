@@ -21,7 +21,7 @@ function messageContent(source: string) {
   });
 }
 
-const suggestions = [
+const generalSuggestions = [
   { label: "Marketplace", prompt: "Explain how buyers and sellers use Marketplace, including physical products, digital downloads and online services." },
   { label: "Vendor Centre", prompt: "Guide me through setting up my store and publishing my first product." },
   { label: "Academy", prompt: "Explain how learners and instructors use NBJ Academy, and help me plan a course." },
@@ -30,8 +30,37 @@ const suggestions = [
   { label: "Help me write", prompt: "Help me create something for NBJCreative Hub. Ask what I am working on and help me produce a strong draft." }
 ];
 
+function contextualSuggestions(pathname: string) {
+  if (pathname.startsWith("/marketplace") || pathname.startsWith("/products/") || pathname.startsWith("/stores/")) return [
+    { label: "Choose a product", prompt: "Help me decide what to look for in this Marketplace section. Ask about my needs and budget, then help me compare options I describe. Do not claim to see live product listings." },
+    { label: "Understand a listing", prompt: "Explain what I should check before buying a physical product, digital download or online service on NBJCreative Hub." }
+  ];
+  if (pathname.startsWith("/vendor")) return [
+    { label: "Improve my listing", prompt: "Help me make my product or service listing clearer and more useful to buyers. Ask me for the title, type and facts you need." },
+    { label: "Seller next steps", prompt: "Guide me through the seller journey from store setup to listings, orders, service delivery and payout requests. Do not claim to access my account." }
+  ];
+  if (pathname.startsWith("/academy/course/") || pathname.startsWith("/account/learning")) return [
+    { label: "Make a study plan", prompt: "Help me create a realistic study plan for my Academy course. Ask for the course topic, available study time and learning goal." },
+    { label: "Understand a lesson", prompt: "Help me understand a lesson topic, explain it step by step and give me a practical exercise. Ask me to share the lesson topic." }
+  ];
+  if (pathname.startsWith("/academy")) return [
+    { label: "Plan a course", prompt: "Help me plan a practical course for NBJ Academy, including learning outcomes, sections, lessons and assessments." },
+    { label: "Choose a learning path", prompt: "Help me identify skills to learn and build a practical learning path. Ask about my goal and current experience." }
+  ];
+  if (pathname.startsWith("/work")) return [
+    { label: "Improve my CV", prompt: "Help me improve my CV for the kinds of opportunities I want. Ask me to share the relevant experience and skills, and do not invent qualifications." },
+    { label: "Prepare an application", prompt: "Help me prepare a strong, truthful job or freelance application using the opportunity details and my actual experience." }
+  ];
+  if (pathname.startsWith("/business-opportunities") || pathname.startsWith("/business")) return [
+    { label: "Grow my business", prompt: "Help me identify practical next steps to improve my business presence and find relevant opportunities on NBJCreative Hub." },
+    { label: "Prepare a proposal", prompt: "Help me prepare a clear business proposal or partnership message using facts I provide. Do not invent credentials or commitments." }
+  ];
+  return [];
+}
+
 export default function NBJIntelligence() {
   const pathname = usePathname() || "/";
+  const suggestions = [...contextualSuggestions(pathname), ...generalSuggestions];
   const [open,setOpen]=useState(false);
   const [message,setMessage]=useState("");
   const [messages,setMessages]=useState<{role:string;text:string}[]>([]);
