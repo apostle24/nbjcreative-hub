@@ -1600,3 +1600,12 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 - Added current-page context to chat requests and quick-start prompts for Marketplace, Vendor Centre, Academy, Work, Business and writing support. Added readable rendering for basic Markdown bold, headings and ordered/bulleted lines to prevent literal formatting artifacts.
 - Made the existing Vendor Centre product-description control easier to identify and clarified its location and that it does not publish listings. Existing product save/publish workflow remains unchanged.
 - Source changes are on branch feat/nbj-intelligence-platform-wide. Automated CI, build/typecheck, production deployment and authenticated live acceptance remain pending. OpenRouter free capacity remains shared and non-guaranteed; current heuristic screening is not comprehensive moderation. No database migration, payment flow, payout, or production data was changed.
+
+
+### NBJ Intelligence — Work and Academy writing integration (2026-12-29)
+
+- Added a reusable, review-before-use NBJ Intelligence writing panel for existing forms; generated content is not auto-saved or published.
+- Added AI-assisted opportunity-description drafting to the existing NBJ Work employer job form, using the entered title, type, work setting, location and compensation/application details as context.
+- Added AI-assisted course-description drafting to the existing NBJ Academy instructor course form, using the entered course title, summary, category, level and language.
+- Extended the existing authenticated, origin-checked, quota-limited NBJ Intelligence API with a bounded writing mode. No database schema, payment, payout or existing publishing workflow changes.
+- Provider remains OpenRouter free routing; availability and quality depend on shared free model capacity. Deployment and live acceptance checks remain pending until this change is merged and deployed.
