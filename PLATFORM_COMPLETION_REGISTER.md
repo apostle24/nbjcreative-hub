@@ -1672,7 +1672,7 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 
 ### 2026-12-29 — NBJ Academy anonymous-access hardening (PR #107)
 - Production catalog review found Academy policies for certificates, enrolments, lesson progress, instructor course/lesson management, quiz attempts/questions/answer keys and sections/quizzes assigned to the database `public` role even though their predicates require `auth.uid()`. The existing row-ownership checks were present; this was unnecessary role exposure, not a demonstrated anonymous bypass.
-- PR #107 merged; migration `0125_harden_academy_anonymous_access.sql` applied to production. Supabase migration ledger records version `20261229174414`.
+- PR #107 merged; migration `0125_harden_academy_anonymous_access.sql` applied to production. Supabase migration ledger records version `20261229174431`.
 - Post-migration verification: all 15 targeted authenticated-only policies now target `authenticated` (zero remain assigned to `public`); anonymous Academy INSERT/UPDATE/DELETE grants = 0; anonymous SELECT grants on the nine private student/instructor/quiz tables = 0.
 - Preserved public SELECT policies for published courses, published course reviews, published curriculum and preview lessons. Anonymous EXECUTE on the dedicated public certificate-verification function remains enabled.
 - Work tables remain restricted to intended public job/profile reads; no Work policy or grant was changed in this migration.
