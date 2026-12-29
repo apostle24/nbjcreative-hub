@@ -58,7 +58,7 @@ export async function POST(request: Request) {
   for (const item of rawHistory) {
     if (!item || typeof item !== "object" || !("role" in item) || !("content" in item) ||
       (item.role !== "user" && item.role !== "assistant") || typeof item.content !== "string" ||
-      !item.content.trim() || item.content.length > 800 || unsafe(item.content)) {
+      !item.content.trim() || item.content.length > (item.role === "assistant" ? 1600 : 1000) || unsafe(item.content)) {
       return NextResponse.json({ error: "Invalid conversation message." }, { status: 400 });
     }
     history.push({ role: item.role, content: item.content });
@@ -80,7 +80,7 @@ export async function POST(request: Request) {
     const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
       method: "POST",
       headers: { Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ model: "openrouter/free", messages: [{ role: "system", content: productMode ? productWritingInstructions : instructions }, ...(productMode ? [] : history), { role: "user", content: productMode ? `Product type: ${body?.productType}\\nVendor-provided facts:\\n${message}` : message }], max_tokens: productMode ? 300 : 400 }),
+      body: JSON.stringify({ model: "openrouter/free", messages: [{ role: "system", content: productMode ? productWritingInstructions : instructions }, ...(productMode ? [] : history), { role: "user", content: productMode ? `Product type: ${body?.productType}\nVendor-provided facts:\n${message}` : message }], max_tokens: productMode ? 300 : 400 }),
       signal: AbortSignal.timeout(30000)
     });
     if (!response.ok) { console.error("NBJ AI OpenRouter HTTP", response.status); return NextResponse.json({ error: "Assistant temporarily unavailable." }, { status: 503 }); }
