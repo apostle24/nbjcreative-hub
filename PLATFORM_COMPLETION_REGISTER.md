@@ -82,8 +82,7 @@ Repository routes and migrations exist for course creation, instructor managemen
 
 ## Gaps identified in repository-level inspection
 
-- `package.json` has development, build, start and lint scripts, but no automated test script or test framework dependency was identified.
-- No test/spec/Playwright/Vitest/Jest files were found in the recursive repository tree inspected on 2026-11-24.
+- The repository now has a Vitest test script, focused unit tests under `tests/`, and a GitHub Actions CI workflow that runs tests, TypeScript checks and a production build on pull requests and main-branch pushes. Coverage remains partial; a complete integration/E2E suite is still outstanding.
 - README and project blueprint had become stale and described the platform as an early digital storefront. They have now been updated to reflect the ecosystem vision and current implementation status.
 - A full schema/RLS/grant review and a complete route-by-route security review remain outstanding.
 
@@ -1644,3 +1643,11 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 - Added outcome-led journeys for selling, finding work/getting hired, learning/teaching, business growth/partnerships, buying/accessing purchases and account support.
 - The guide connects existing module routes in a practical sequence and explicitly separates user actions from assistant capabilities; it avoids claiming access to private records or promising business, hiring, learning, payment or payout outcomes.
 - Knowledge-only change. No UI, database, payment, payout, account or module workflow changed. Source review only; CI, Render deployment and user acceptance remain to be verified.
+
+
+### NBJ Intelligence — automated regression baseline (2026-12-29)
+- Extracted the assistant's limited input-screening check and provider-response normalization into deterministic, independently testable helpers.
+- Added Vitest regression coverage for common credential/payment-card and prompt-extraction patterns, ordinary safe prompts, plain-text provider responses, text-block responses and empty/unsupported provider content.
+- Updated the API route to use the tested helpers. Text blocks are joined with real newline characters; no live provider call is used by these unit tests.
+- Existing GitHub Actions CI already runs npm run test, TypeScript typecheck and production build on pull requests and pushes to main; no duplicate workflow was added.
+- Verification status: source committed on branch test/nbj-intelligence-safety-regression; CI and PR review are pending. These tests cover only deterministic helper behavior and do not establish comprehensive moderation or end-to-end provider reliability. No database, payment, payout or customer data changed.
