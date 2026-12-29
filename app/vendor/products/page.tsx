@@ -17,7 +17,20 @@ const empty = { title: "", slug: "", product_type: "digital" as "physical" | "di
 const slugify = (s: string) => s.toLowerCase().trim().normalize("NFKD")
   .replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
-export default function VendorProductsPage() {
+export default function renderAiDraft(source: string) {
+  return source.split(/\\r?\\n/).map((line, index) => {
+    const value = line.trim();
+    if (!value) return <div key={index} className="h-2"/>;
+    const bullet = value.match(/^[-*]\\s+(.*)$/);
+    const heading = value.match(/^#{1,3}\\s+(.*)$/);
+    const content = (bullet?.[1] ?? heading?.[1] ?? value).split(/(\\*\\*[^*]+\\*\\*)/g).map((part, partIndex) => part.startsWith("**") && part.endsWith("**") ? <strong key={partIndex}>{part.slice(2, -2)}</strong> : part);
+    if (heading) return <h4 key={index} className="mt-3 font-bold">{content}</h4>;
+    if (bullet) return <p key={index} className="ml-3">• {content}</p>;
+    return <p key={index}>{content}</p>;
+  });
+}
+
+function VendorProductsPage() {
   const [loading, setLoading] = useState(true);
   const [vendor, setVendor] = useState<Vendor | null>(null);
   const [products, setProducts] = useState<Product[]>([]);
@@ -202,10 +215,10 @@ export default function VendorProductsPage() {
           {form.product_type === "online_service" && <label className="text-sm font-semibold text-slate-700 md:col-span-2">How will you deliver this service? *<textarea required rows={3} value={form.delivery_note} onChange={e=>setForm(v=>({...v,delivery_note:e.target.value}))} placeholder="Explain what the customer receives and how you will deliver it online." className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm font-normal"/></label>}
           <label className="text-sm font-semibold text-slate-700 md:col-span-2">Full description<textarea rows={4} value={form.description} onChange={e=>setForm(v=>({...v,description:e.target.value}))} className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm font-normal"/></label>
           <div className="md:col-span-2 rounded-xl border border-teal-700 bg-teal-50 p-4 text-slate-900">
-            <p className="text-sm">**AI writing assistant:** Create a stronger product description from the title, summary and notes you entered. This tool is inside the product form; it does not publish anything. Review every draft before using it.</p>
+            <p className="text-sm"><strong>AI writing assistant:</strong> Create a stronger product description from the title, summary and notes you entered. This tool is inside the product form; it does not publish anything. Review every draft before using it.</p>
             <button type="button" disabled={aiBusy} onClick={draftDescription} className="mt-3 rounded-lg bg-teal-800 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{aiBusy ? "NBJ Intelligence is writing…" : "✨ Draft with NBJ Intelligence"}</button>
             {aiError && <p role="alert" className="mt-2 text-sm text-red-700">{aiError}</p>}
-            {aiDraft && <div className="mt-3"><p className="text-sm font-bold">Suggested description</p><p className="mt-2 whitespace-pre-wrap text-sm">{aiDraft}</p><button type="button" disabled={aiBusy || aiSource !== form.product_type + "\n" + productFacts()} onClick={()=>{if(form.description && !window.confirm("Replace your current description with the AI draft?")) return; setForm(v=>({...v,description:aiDraft}));setAiDraft("");}} className="mt-3 rounded-lg border border-teal-800 px-4 py-2 text-sm font-bold text-teal-900">Use this draft</button>{aiSource !== form.product_type + "\n" + productFacts() && <p role="status">Product details changed. Generate a new draft before using it.</p>}</div>}
+            {aiDraft && <div className="mt-3"><p className="text-sm font-bold">Suggested description</p><div className="mt-2 space-y-1 text-sm leading-6">{renderAiDraft(aiDraft)}</div><button type="button" disabled={aiBusy || aiSource !== form.product_type + "\n" + productFacts()} onClick={()=>{if(form.description && !window.confirm("Replace your current description with the AI draft?")) return; setForm(v=>({...v,description:aiDraft}));setAiDraft("");}} className="mt-3 rounded-lg border border-teal-800 px-4 py-2 text-sm font-bold text-teal-900">Use this draft</button>{aiSource !== form.product_type + "\n" + productFacts() && <p role="status">Product details changed. Generate a new draft before using it.</p>}</div>}
           </div>
           <label className="text-sm font-semibold text-slate-700">Cover image<input type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>setCover(e.target.files?.[0] ?? null)} className="mt-2 block w-full text-xs font-normal"/><span className="mt-1 block text-xs font-normal text-slate-400">JPG, PNG or WebP · up to 5 MB</span></label>
           <label className="text-sm font-semibold text-slate-700">Downloadable files (digital products)<input type="file" multiple accept=".pdf,.zip,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.csv,.txt" onChange={e=>setFiles(Array.from(e.target.files ?? []))} className="mt-2 block w-full text-xs font-normal"/><span className="mt-1 block text-xs font-normal text-slate-400">Up to 10 files · 50 MB each</span></label>
