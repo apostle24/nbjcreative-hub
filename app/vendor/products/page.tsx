@@ -31,6 +31,8 @@ export default function VendorProductsPage() {
   const [aiDraft, setAiDraft] = useState("");
   const [aiError, setAiError] = useState("");
   const [aiBusy, setAiBusy] = useState(false);
+  const [aiSource, setAiSource] = useState("");
+  const productFacts = () => [form.title && "Title: " + form.title, form.summary && "Summary: " + form.summary, form.description && "Vendor notes: " + form.description].filter(Boolean).join("\n");
 
   async function loadProducts(vendorId: string) {
     const supabase = createClient();
@@ -75,8 +77,10 @@ export default function VendorProductsPage() {
   function reset() { setAiDraft(""); setAiError(""); setEditing(null); setForm(empty); setCover(null); setFiles([]); }
 
   async function draftDescription() {
-    const facts = [form.title && "Title: " + form.title, form.summary && "Summary: " + form.summary, form.description && "Vendor notes: " + form.description].filter(Boolean).join("\n").slice(0, 1000);
+    const facts = productFacts();
     if (!facts.trim()) { setAiError("Enter a product title or some product details first."); return; }
+    if (facts.length > 1000) { setAiError("Shorten the product facts to 1000 characters before requesting a draft. Nothing has been sent."); return; }
+    setAiSource(form.product_type + "\n" + facts);
     setAiBusy(true); setAiError(""); setAiDraft("");
     try {
       const response = await fetch("/api/intelligence", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode: "product_description", productType: form.product_type, message: facts }) });
@@ -201,7 +205,7 @@ export default function VendorProductsPage() {
             <p className="text-sm">NBJ Intelligence can draft a description from the title, summary and notes you entered. Review the draft before using it.</p>
             <button type="button" disabled={aiBusy} onClick={draftDescription} className="mt-3 rounded-lg bg-teal-800 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{aiBusy ? "Writing…" : "Help me write"}</button>
             {aiError && <p role="alert" className="mt-2 text-sm text-red-700">{aiError}</p>}
-            {aiDraft && <div className="mt-3"><p className="text-sm font-bold">Suggested description</p><p className="mt-2 whitespace-pre-wrap text-sm">{aiDraft}</p><button type="button" onClick={()=>{setForm(v=>({...v,description:aiDraft}));setAiDraft("");}} className="mt-3 rounded-lg border border-teal-800 px-4 py-2 text-sm font-bold text-teal-900">Use this draft</button></div>}
+            {aiDraft && <div className="mt-3"><p className="text-sm font-bold">Suggested description</p><p className="mt-2 whitespace-pre-wrap text-sm">{aiDraft}</p><button type="button" disabled={aiBusy || aiSource !== form.product_type + "\n" + productFacts()} onClick={()=>{if(form.description && !window.confirm("Replace your current description with the AI draft?")) return; setForm(v=>({...v,description:aiDraft}));setAiDraft("");}} className="mt-3 rounded-lg border border-teal-800 px-4 py-2 text-sm font-bold text-teal-900">Use this draft</button>{aiSource !== form.product_type + "\n" + productFacts() && <p role="status">Product details changed. Generate a new draft before using it.</p>}</div>}
           </div>
           <label className="text-sm font-semibold text-slate-700">Cover image<input type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>setCover(e.target.files?.[0] ?? null)} className="mt-2 block w-full text-xs font-normal"/><span className="mt-1 block text-xs font-normal text-slate-400">JPG, PNG or WebP · up to 5 MB</span></label>
           <label className="text-sm font-semibold text-slate-700">Downloadable files (digital products)<input type="file" multiple accept=".pdf,.zip,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.csv,.txt" onChange={e=>setFiles(Array.from(e.target.files ?? []))} className="mt-2 block w-full text-xs font-normal"/><span className="mt-1 block text-xs font-normal text-slate-400">Up to 10 files · 50 MB each</span></label>
