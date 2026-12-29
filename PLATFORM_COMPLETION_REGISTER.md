@@ -1609,3 +1609,11 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 - Added AI-assisted course-description drafting to the existing NBJ Academy instructor course form, using the entered course title, summary, category, level and language.
 - Extended the existing authenticated, origin-checked, quota-limited NBJ Intelligence API with a bounded writing mode. No database schema, payment, payout or existing publishing workflow changes.
 - Provider remains OpenRouter free routing; availability and quality depend on shared free model capacity. Deployment and live acceptance checks remain pending until this change is merged and deployed.
+
+
+### NBJ Intelligence — vendor response reliability (2026-12-29)
+
+- Investigated the Vendor Centre product-description assistant. The API's `No response available` message is returned when the upstream free-model provider responds without usable message content; Render logs also show a prior OpenRouter HTTP 429 capacity/rate-limit event. This points to shared free-provider availability, not a product-form save or publishing failure.
+- Added one bounded retry for temporary OpenRouter capacity/server errors and empty responses, normalized supported text-block response content, and replaced the empty-response message with actionable feedback. No extra user quota is claimed for the retry.
+- Improved Vendor Centre AI panel typography and readable Markdown rendering for generated descriptions. Existing source-change guard and confirmation before replacing a description are preserved.
+- No database, payment, payout or product publishing logic changed. OpenRouter free routing remains subject to shared capacity.
