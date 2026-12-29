@@ -1585,3 +1585,10 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 - Added vendor product description drafting from vendor-provided facts, with explicit review and use action. Existing product save/publish flow unchanged.
 - Uses existing authenticated, rate-limited OpenRouter free endpoint. No database migration. Automated CI and live acceptance pending.
 - OpenRouter free capacity remains shared and limited. Local screening is not comprehensive moderation; provider privacy and safety review remain outstanding. Do not send sensitive account data or treat generated product claims as verified.
+
+
+### 2026-12-29 — NBJ Intelligence phase-one follow-up
+- Reviewed existing conversation context, curated knowledge and Vendor Centre product-writing integration. No rebuild of product save, upload or publish flow.
+- Branch `fix/nbj-intelligence-phase-one`: prevent stale product drafts from being applied after product facts/type change; require explicit confirmation before replacing an existing description; reject overlong facts rather than silently truncating. Clarify that chat context is session-only and may be sent to the AI provider. Align history bounds and product prompt formatting.
+- Source commits: 02d87c1b7ac01ce1ce70d17f26d7787497a5157e, 7446dc26c2f4dcea026ffa6d5b6021e35ada6d7b, 06a1fa08c934cc93fc10331957a5ebb1215cebdf.
+- Verification: source inspection only at time of entry; CI, authenticated browser acceptance and production deployment pending. No migration, payment or production data changes. OpenRouter free capacity and incomplete heuristic safety screening remain limitations. Verify provider privacy and improve moderation before public scale.
