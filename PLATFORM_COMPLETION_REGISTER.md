@@ -1618,3 +1618,9 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 - Improved Vendor Centre AI panel typography and readable Markdown rendering for generated descriptions. Existing source-change guard and confirmation before replacing a description are preserved.
 - Added NBJ Intelligence-assisted business profile description drafting to the existing NBJ Business workspace form. The owner reviews and chooses whether to use the draft; the existing save flow remains unchanged.
 - No database, payment, payout, product publishing or business save logic changed. OpenRouter free routing remains subject to shared capacity.
+
+
+## 2026-12-29 — Render build failure correction
+- **Found:** PR #98 deployment failed Next.js type validation because `app/vendor/products/page.tsx` accidentally default-exported the `renderAiDraft` helper (returning a string-prop function) instead of the page component.
+- **Fix prepared:** keep `renderAiDraft` as a local helper and default-export `VendorProductsPage`; no product listing, storage, publishing, payment, payout, or database behavior changed.
+- **Status:** correction committed to `fix/nbj-vendor-products-page-export`; awaiting review/merge and a successful Render deployment.
