@@ -1624,3 +1624,11 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 - **Found:** PR #98 deployment failed Next.js type validation because `app/vendor/products/page.tsx` accidentally default-exported the `renderAiDraft` helper (returning a string-prop function) instead of the page component.
 - **Fix prepared:** keep `renderAiDraft` as a local helper and default-export `VendorProductsPage`; no product listing, storage, publishing, payment, payout, or database behavior changed.
 - **Status:** correction committed to `fix/nbj-vendor-products-page-export`; awaiting review/merge and a successful Render deployment.
+
+
+### NBJ Intelligence — Business Enquiries and Opportunities assistance (2026-12-29)
+- Added an AI-assisted reply drafting panel to each existing business enquiry. It uses the enquiry subject/message and business name as context; the owner reviews the draft and can open their email app with the draft inserted. The assistant does not send the email or change enquiry status.
+- Added an AI-assisted full-description writer to the existing Business Opportunities publishing form. It uses entered opportunity details and returns a draft for owner review; the existing publish action remains separate.
+- Updated the shared writing assistant wording and action label to disclose that supplied context is sent to the AI provider when generating a draft, advise against including sensitive details, and clarify that drafts are not saved, published or sent automatically.
+- Updated the verified NBJ Intelligence guide with the existing Business Enquiries and Business Opportunities routes and workflows.
+- No database, enquiry records, opportunity records, payments, payouts or existing publish/status workflows were changed. This change requires CI, merge, Render deployment and focused acceptance checks.
