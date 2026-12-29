@@ -1661,3 +1661,10 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 - Prepared migration `0124_restrict_anonymous_business_helpers.sql` to revoke EXECUTE from both `PUBLIC` and `anon`, while retaining EXECUTE for `authenticated`. This does not change row policies or signed-in business access.
 - Preserved anonymous EXECUTE on `is_admin()` because an existing product-review RLS policy calls it for anonymous reads; preserved other public read/verification RPCs.
 - **Status:** migration prepared on branch security/restrict-anonymous-business-helpers; PR, production application and post-change privilege verification pending. No live database grants have been changed yet. No payment, payout, order, product, or customer data was changed.
+
+
+### 2026-12-29 — Business helper grant hardening applied and verified
+- PR #106 merged: restrict anonymous EXECUTE on `can_manage_business_workspace(uuid)` and `is_business_workspace_member(uuid)`.
+- Applied production migration `0124_restrict_anonymous_business_helpers`; Supabase migration ledger records version `20261229173216`.
+- Post-migration privilege query confirms for both functions: `anon_can_execute = false`, `authenticated_can_execute = true`, `service_role_can_execute = true`.
+- No table grants, RLS policies, business membership records, payment, payout, order or customer data were changed. Authenticated business access remains granted.
