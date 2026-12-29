@@ -7,3 +7,10 @@
 - **Guardrails:** The assistant is instructed not to invent credentials, capacity, experience, prices, timelines or commitments. The generated text is only inserted into the existing editable message field after the user chooses “Use this interest draft”. The existing submit action, authentication, response insert, duplicate constraint and notification workflow remain unchanged.
 - **Privacy:** The supplied opportunity context is sent to the configured AI provider when the user generates a draft. The user should not include sensitive information.
 - **Verification status:** Code committed on branch `feat/nbj-intelligence-discover-business`; PR and production deployment pending. No live user journey was tested and no database, migration, payment or payout change was made.
+
+## 2026-12-29 — Page-aware assistant suggestions
+
+- **Change:** The floating NBJ Intelligence assistant now adds relevant quick prompts based on the current route: Marketplace/product/store discovery, Vendor Centre listing and seller guidance, Academy course planning and learner study support, Work CV/application help, and Business growth/proposal support.
+- **Fallback:** General platform-wide prompts remain available on every page.
+- **Guardrails:** Prompts do not claim the assistant can see live catalogue results, user records, applications or account data. Users are asked to provide the facts needed for comparisons or personalised drafts. Existing chat API, authentication, quotas, provider configuration and session handling are unchanged.
+- **Verification status:** Source committed on branch `feat/nbj-intelligence-contextual-guidance`; PR and deployment pending. No database, payment or payout changes.
