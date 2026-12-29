@@ -1651,3 +1651,13 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 - Updated the API route to use the tested helpers. Text blocks are joined with real newline characters; no live provider call is used by these unit tests.
 - Existing GitHub Actions CI already runs npm run test, TypeScript typecheck and production build on pull requests and pushes to main; no duplicate workflow was added.
 - Verification status: source committed on branch test/nbj-intelligence-safety-regression; CI and PR review are pending. These tests cover only deterministic helper behavior and do not establish comprehensive moderation or end-to-end provider reliability. No database, payment, payout or customer data changed.
+
+
+### 2026-12-29 — Live database privilege re-check and business helper hardening
+- Re-queried production table grants: no `TRUNCATE`, `REFERENCES` or `TRIGGER` privileges are currently granted to `anon` or `authenticated` on public tables. The earlier broad table-grant finding is resolved in the current live database.
+- Re-checked the 13 public tables flagged by the advisor as RLS-enabled without policies. All 13 currently deny direct SELECT/INSERT/UPDATE/DELETE to both browser roles; these are intentionally service/server-only tables, so no blanket policies were added.
+- Reviewed live SECURITY DEFINER function ACLs and definitions. Public directory, public storefront, public opportunity, public candidate search, published course-review and certificate-verification functions are intentionally public read/verification endpoints. Authenticated operational RPCs inspected have an empty search_path and explicit signed-in ownership/role checks.
+- Found two business authorization predicates with unnecessary anonymous EXECUTE inherited from default grants: `can_manage_business_workspace(uuid)` and `is_business_workspace_member(uuid)`. Their application use is in authenticated RLS policies and authenticated business workflows; no anonymous workflow needs them.
+- Prepared migration `0124_restrict_anonymous_business_helpers.sql` to revoke EXECUTE from both `PUBLIC` and `anon`, while retaining EXECUTE for `authenticated`. This does not change row policies or signed-in business access.
+- Preserved anonymous EXECUTE on `is_admin()` because an existing product-review RLS policy calls it for anonymous reads; preserved other public read/verification RPCs.
+- **Status:** migration prepared on branch security/restrict-anonymous-business-helpers; PR, production application and post-change privilege verification pending. No live database grants have been changed yet. No payment, payout, order, product, or customer data was changed.
