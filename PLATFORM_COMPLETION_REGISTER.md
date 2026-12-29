@@ -1679,9 +1679,10 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 - No course, student, certificate, payment, payout or Work records changed. This verifies database policy/grant state, not a new two-account browser acceptance test.
 
 
-### 2026-12-29 — NBJ Work public-profile column hardening (PR in review)
+### 2026-12-29 — NBJ Work public-profile column hardening (PR #108)
 - Source/catalog review found anonymous direct SELECT on `work_candidate_profiles`, which exposes the internal `user_id` column despite public candidate pages using the narrower `search_public_work_candidates` and `get_public_work_candidate` RPCs.
 - Public employer-profile SELECT also exposed the internal `owner_id` column. Public pages need only company identity, description, website/logo and verification fields; the opportunity page used `owner_id` only to detect the employer's own listing.
-- Prepared migration `0126_restrict_public_work_profile_columns.sql`: removes anonymous direct candidate-profile table reads while preserving the dedicated public candidate RPCs; changes anonymous employer-profile access to an explicit public-column grant; adds an authenticated-only boolean ownership helper so the opportunity page no longer requests the owner UUID.
+- PR #108 merged; migration `0126_restrict_public_work_profile_columns.sql` applied to production. Supabase migration ledger records version `20261229174702`.
+- Post-migration checks confirm: anon cannot SELECT candidate-profile table; anon can still execute both public candidate directory/profile RPCs; anon can SELECT employer public fields but cannot SELECT `owner_id`; authenticated retains owner_id access and can execute the new `is_work_job_owner(uuid)` helper; anon cannot execute that helper.
 - Existing candidate/employer ownership RLS policies, job-application self-application database guard, private CV storage and employer application authorization remain in place.
-- **Status:** migration and focused page change prepared for review. Production application and post-migration privilege checks pending. No candidate, employer, application, CV, job or payment records changed.
+- **Status:** database grants and helper ACL verified. Render deployment for the page change is in progress and GitHub CI is still running; public page and signed-in ownership behavior have not yet been browser-verified. No candidate, employer, application, CV, job or payment records changed.
