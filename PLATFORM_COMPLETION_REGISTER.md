@@ -1715,3 +1715,6 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 
 
 - Vendor Intelligence: session-scoped approved-vendor listing and order-line summary added; no customer details, payouts or AI-provider transmission. CI and authenticated browser verification pending.
+
+
+- Business Intelligence: private managed-workspace enquiry, opportunity and connection summary implemented; excludes confidential messages, contact and financial data. CI and authenticated browser verification pending.
