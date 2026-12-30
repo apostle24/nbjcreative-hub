@@ -1712,3 +1712,6 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 - Added an explicit candidate-only action showing total applications and up to five recent opportunity titles and statuses. CVs, cover letters, messages, employer notes and interview details are not fetched.
 - Uses the verified Supabase session, applicant ID filter and existing RLS; private chat entries are excluded from general AI history. No external AI provider, privileged client or application mutation.
 - Source changes committed; CI, deployment and signed-in/cross-account browser acceptance remain pending.
+
+
+- Vendor Intelligence: session-scoped approved-vendor listing and order-line summary added; no customer details, payouts or AI-provider transmission. CI and authenticated browser verification pending.
