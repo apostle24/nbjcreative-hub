@@ -1,5 +1,9 @@
 # NBJCreative Hub — Platform Completion Register
 
+## App favicon and installation identity (2026-12-30)
+
+- Added a new NBJ monogram SVG icon and web app manifest with app name, theme and standalone display. Browser and installation behavior still require live verification after deployment. No existing business flows changed.
+
 ## Vendor AI writing quality follow-up (2026-12-30)
 
 - Implemented on a feature branch: title-only product copy guidance improved after owner testing showed generic output. Pending CI, deployment and live retest; existing vendor publishing flow unchanged.
