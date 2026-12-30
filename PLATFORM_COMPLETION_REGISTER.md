@@ -1,5 +1,9 @@
 # NBJCreative Hub — Platform Completion Register
 
+## Vendor AI writing quality follow-up (2026-12-30)
+
+- Implemented on a feature branch: title-only product copy guidance improved after owner testing showed generic output. Pending CI, deployment and live retest; existing vendor publishing flow unchanged.
+
 Last reviewed: 2026-12-10
 Repository: apostle24/nbjcreative-hub
 
