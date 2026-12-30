@@ -1706,3 +1706,9 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 - Added an explicit customer action to display up to five recent order references, payment statuses and fulfillment statuses, plus the total order count. Full order details remain on My Orders.
 - The endpoint uses the authenticated Supabase session and filters by the verified customer ID. Production orders RLS was inspected and confirmed enabled with a customer-own SELECT policy. No service role, external AI call, payment mutation or order mutation is used. Private messages are excluded from general AI chat history.
 - Source changes committed; CI, deployment and authenticated/cross-account browser acceptance remain pending. Existing checkout and payment flows are unchanged.
+
+## 2026-12-30 — NBJ Intelligence private Work application summary
+
+- Added an explicit candidate-only action showing total applications and up to five recent opportunity titles and statuses. CVs, cover letters, messages, employer notes and interview details are not fetched.
+- Uses the verified Supabase session, applicant ID filter and existing RLS; private chat entries are excluded from general AI history. No external AI provider, privileged client or application mutation.
+- Source changes committed; CI, deployment and signed-in/cross-account browser acceptance remain pending.
