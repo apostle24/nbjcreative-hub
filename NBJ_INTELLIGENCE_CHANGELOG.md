@@ -38,3 +38,10 @@
 - Provider text blocks are now joined with actual newline characters rather than a literal backslash-n sequence.
 - The existing GitHub Actions workflow already runs Vitest, TypeScript typecheck and production build for pull requests and main pushes; no second workflow was introduced.
 - These are limited regression checks, not comprehensive moderation or a live OpenRouter availability test. No database, payment, payout or product publishing flow changed.
+
+
+### 2026-12-30 — NBJ Intelligence private Academy summary (proposed)
+- Added explicit signed-in learning summary: enrollment count, five recent course titles/statuses where accessible, and completed lesson record count for those five enrollments.
+- Uses session-bound Supabase client and student_id ownership filter; no service role or browser-supplied user ID. No writes, transactions, or external AI-provider access for this lookup.
+- Private summary messages are excluded from subsequent AI-provider conversation history. General chat remains separate.
+- Pending PR review, CI and deployment; cross-account isolation and signed-in browser acceptance not yet verified. Other account modules remain out of scope.
