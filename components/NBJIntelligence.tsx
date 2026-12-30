@@ -63,7 +63,7 @@ export default function NBJIntelligence() {
   const suggestions = [...contextualSuggestions(pathname), ...generalSuggestions];
   const [open,setOpen]=useState(false);
   const [message,setMessage]=useState("");
-  const [messages,setMessages]=useState<{role:string;text:string}[]>([]);
+  const [messages,setMessages]=useState<{role:string;text:string;private?:boolean}[]>([]);
   const [error,setError]=useState("");
   const [busy,setBusy]=useState(false);
   async function send(e?:FormEvent, preset?:string) {
@@ -72,7 +72,7 @@ export default function NBJIntelligence() {
     if(busy||!question) return;
     setBusy(true); setError("");
     try {
-      const response=await fetch("/api/intelligence",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message:question,mode:"chat",pageContext:pathname,history:messages.slice(-6).map(m=>({role:m.role==="You"?"user":"assistant",content:m.text.slice(0,1600)}))})});
+      const response=await fetch("/api/intelligence",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message:question,mode:"chat",pageContext:pathname,history:messages.filter(m=>!m.private).slice(-6).map(m=>({role:m.role==="You"?"user":"assistant",content:m.text.slice(0,1600)}))})});
       const data=await response.json();
       if(!response.ok) throw new Error(data.error||"Unable to answer.");
       setMessages(old=>[...old,{role:"You",text:question},{role:"NBJ Intelligence",text:data.answer}]);
@@ -87,7 +87,7 @@ export default function NBJIntelligence() {
       const response = await fetch("/api/intelligence/learning", { method: "POST" });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Unable to load your learning summary.");
-      setMessages(old => [...old, { role: "You", text: "Show my private learning summary." }, { role: "NBJ Intelligence", text: data.answer }]);
+      setMessages(old => [...old, { role: "You", text: "Show my private learning summary.", private: true }, { role: "NBJ Intelligence", text: data.answer, private: true }]);
     } catch (e) { setError(e instanceof Error ? e.message : "Unable to load your learning summary."); }
     finally { setBusy(false); }
   }
