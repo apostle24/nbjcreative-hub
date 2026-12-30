@@ -1693,3 +1693,10 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 - Production storage review: academy-materials, work-candidate-files, and work-employer-verification buckets all have public=false. No broad anonymous/PUBLIC storage policy was returned by the targeted policy check.
 - Academy material reads are restricted to authenticated instructors, enrolled students, and authenticated preview access; instructor writes require course ownership. Work candidate files are owner-accessible; employer CV reads require a matching application and job ownership. Employer verification evidence is restricted to its owner or an administrator.
 - No storage policies or files changed. Browser-level cross-account access testing and Auth leaked-password protection configuration remain unverified.
+
+
+### 2026-12-30 — NBJ Intelligence private Academy summary (proposed)
+- Added explicit signed-in learning summary: enrollment count, five recent course titles/statuses where accessible, and completed lesson record count for those five enrollments.
+- Uses session-bound Supabase client and student_id ownership filter; no service role or browser-supplied user ID. No writes, transactions, or external AI-provider access for this lookup.
+- Private summary messages are excluded from subsequent AI-provider conversation history. General chat remains separate.
+- Pending PR review, CI and deployment; cross-account isolation and signed-in browser acceptance not yet verified. Other account modules remain out of scope.
