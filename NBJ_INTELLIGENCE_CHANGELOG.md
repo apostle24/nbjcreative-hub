@@ -1,5 +1,12 @@
 # NBJCreative Hub — NBJ Intelligence Change Log
 
+## 2026-12-30 — Vendor AI approved store context (proposed)
+
+- Product-description drafting now reads only the signed-in approved vendor's store name and public description through the session-bound Supabase client. No contact email, payout or order data is sent to the provider.
+- Store context is treated as untrusted background, not as product facts or instructions. The AI may adapt voice and audience when relevant, but must not invent features or promises. Restricted store text is omitted.
+- No UI, database migration, publishing, payment or payout changes. Provider output and cross-account isolation still require live acceptance; PR/CI/deployment pending.
+
+
 ## 2026-12-30 — NBJ Work explainable opportunity matching (proposed)
 
 - Added local keyword relevance ranking to existing Work search, with title matches weighted above descriptions and location/company matches. Shows matched terms; existing type and workplace filters remain.
