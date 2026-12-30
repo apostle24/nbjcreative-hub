@@ -80,12 +80,24 @@ export default function NBJIntelligence() {
     } catch(e){setError(e instanceof Error?e.message:"Unable to answer.");}
     finally{setBusy(false);}
   }
+  async function showLearningSummary() {
+    if (busy) return;
+    setBusy(true); setError("");
+    try {
+      const response = await fetch("/api/intelligence/learning", { method: "POST" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Unable to load your learning summary.");
+      setMessages(old => [...old, { role: "You", text: "Show my private learning summary." }, { role: "NBJ Intelligence", text: data.answer }]);
+    } catch (e) { setError(e instanceof Error ? e.message : "Unable to load your learning summary."); }
+    finally { setBusy(false); }
+  }
   return <aside style={{position:"fixed",bottom:"24px",right:"24px",zIndex:9999,width:"min(420px,calc(100vw - 32px))",fontFamily:"system-ui,sans-serif",colorScheme:"light"}}>
     {open&&<section id="nbj-chat" aria-label="NBJ Intelligence" style={{background:"#ffffff",color:"#172033",border:"2px solid #0f766e",borderRadius:16,padding:16,boxShadow:"0 8px 30px #0004",marginBottom:12,maxHeight:"75vh",overflowY:"auto"}}>
       <h2 style={{fontSize:22,fontWeight:700,margin:"0 0 5px"}}>NBJ Intelligence</h2>
       <p style={{fontSize:13,lineHeight:1.5,margin:"0 0 10px"}}>Your guide and creative partner across Marketplace, Vendor Centre, Academy, Work and Business. Ask questions, plan your next step or get help creating content.</p>
-      <p style={{fontSize:11,color:"#475569",margin:"0 0 12px"}}>Current area: {pathname}. Recent messages may be sent to the AI provider; chat history is kept only for this open session.</p>
+      <p style={{fontSize:11,color:"#475569",margin:"0 0 12px"}}>Current area: {pathname}. General chat may be sent to the AI provider. The private learning summary is read directly from your account and is not sent to the provider; chat history is kept only for this open session.</p>
       <div style={{display:"flex",flexWrap:"wrap",gap:6,marginBottom:12}}>{suggestions.map(item=><button key={item.label} type="button" disabled={busy} onClick={()=>void send(undefined,item.prompt)} style={{padding:"7px 10px",border:"1px solid #0f766e",borderRadius:18,background:"#f0fdfa",color:"#115e59",fontSize:12,fontWeight:650,cursor:"pointer"}}>{item.label}</button>)}</div>
+      <button type="button" disabled={busy} onClick={()=>void showLearningSummary()} style={{margin:"0 0 8px",padding:"8px 12px",border:"1px solid #0f766e",borderRadius:8,background:"#ffffff",color:"#115e59",fontSize:12,fontWeight:650}}>Show my private learning summary</button>
       {messages.map((m,i)=><div key={i} style={{margin:"12px 0",padding:12,background:m.role==="You"?"#e6f4f1":"#f1f5f9",borderRadius:8,fontSize:14,lineHeight:1.55,overflowWrap:"anywhere"}}><strong>{m.role}</strong><div style={{marginTop:5}}>{messageContent(m.text)}</div></div>)}
       {busy&&<p role="status" style={{fontSize:13,color:"#475569"}}>Thinking through your question…</p>}
       {error&&<p role="alert" style={{color:"#b91c1c",fontWeight:600}}>{error}</p>}
