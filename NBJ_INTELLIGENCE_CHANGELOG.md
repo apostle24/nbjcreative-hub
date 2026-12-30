@@ -1,5 +1,12 @@
 # NBJCreative Hub — NBJ Intelligence Change Log
 
+## 2026-12-30 — Vendor AI empty completion recovery (proposed)
+
+- Production Render logs showed the free AI provider ending an empty vendor draft with finish reason `length`. Increased the vendor-only completion token budget from 250 to 1200; this is a maximum, not a required response length.
+- Reject provider responses marked `length` rather than returning incomplete product copy. Existing concise writing prompt, store privacy and product review safeguards remain unchanged.
+- No database, publishing, payment or payout changes. CI, deployment and live provider acceptance pending; free-model availability and latency are not guaranteed.
+
+
 ## 2026-12-30 — Vendor AI approved store context (proposed)
 
 - Product-description drafting now reads only the signed-in approved vendor's store name and public description through the session-bound Supabase client. No contact email, payout or order data is sent to the provider.
