@@ -1700,3 +1700,9 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 - Uses session-bound Supabase client and student_id ownership filter; no service role or browser-supplied user ID. No writes, transactions, or external AI-provider access for this lookup.
 - Private summary messages are excluded from subsequent AI-provider conversation history. General chat remains separate.
 - Pending PR review, CI and deployment; cross-account isolation and signed-in browser acceptance not yet verified. Other account modules remain out of scope.
+
+## 2026-12-30 — NBJ Intelligence private Marketplace order summary
+
+- Added an explicit customer action to display up to five recent order references, payment statuses and fulfillment statuses, plus the total order count. Full order details remain on My Orders.
+- The endpoint uses the authenticated Supabase session and filters by the verified customer ID. Production orders RLS was inspected and confirmed enabled with a customer-own SELECT policy. No service role, external AI call, payment mutation or order mutation is used. Private messages are excluded from general AI chat history.
+- Source changes committed; CI, deployment and authenticated/cross-account browser acceptance remain pending. Existing checkout and payment flows are unchanged.
