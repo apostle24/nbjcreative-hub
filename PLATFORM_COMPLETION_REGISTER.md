@@ -1727,4 +1727,4 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 ## 2026-12-30 — Work opportunity relevance (proposed)
 
 - Source implemented on `feat/work-opportunity-relevance`: explainable keyword ranking on the existing Work listing search and unit tests. Uses explicit user search terms and public listings only; no profile personalization, external AI, application changes or database migration.
-- PR, CI, deployment and browser acceptance pending.
+- PR #115 merged as 848f01e5ee821c6c0316eeed85704adf76174fbc. Render deploy dep-dcqjpkmk1f9s73916c6g is live (finished 2026-12-30T17:19:42Z). Browser acceptance and CI status remain unverified.
