@@ -1686,3 +1686,10 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 - Post-migration checks confirm: anon cannot SELECT candidate-profile table; anon can still execute both public candidate directory/profile RPCs; anon can SELECT employer public fields but cannot SELECT `owner_id`; authenticated retains owner_id access and can execute the new `is_work_job_owner(uuid)` helper; anon cannot execute that helper.
 - Existing candidate/employer ownership RLS policies, job-application self-application database guard, private CV storage and employer application authorization remain in place.
 - **Status:** database grants and helper ACL verified. Render deployment for the page change is in progress and GitHub CI is still running; public page and signed-in ownership behavior have not yet been browser-verified. No candidate, employer, application, CV, job or payment records changed.
+
+
+### 2026-12-30 — Work and Academy storage authorization review
+- PR #108 database migration 0126 verified in production; Render deployment dep-dcpv44rqlpks73btr3tg confirmed live. Latest register commit CI run 412 passed.
+- Production storage review: academy-materials, work-candidate-files, and work-employer-verification buckets all have public=false. No broad anonymous/PUBLIC storage policy was returned by the targeted policy check.
+- Academy material reads are restricted to authenticated instructors, enrolled students, and authenticated preview access; instructor writes require course ownership. Work candidate files are owner-accessible; employer CV reads require a matching application and job ownership. Employer verification evidence is restricted to its owner or an administrator.
+- No storage policies or files changed. Browser-level cross-account access testing and Auth leaked-password protection configuration remain unverified.
