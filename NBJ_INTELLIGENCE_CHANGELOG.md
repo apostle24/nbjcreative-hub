@@ -1,5 +1,11 @@
 # NBJCreative Hub — NBJ Intelligence Change Log
 
+## 2026-12-30 — Vendor AI title-only product descriptions
+
+- Improved the existing product writing prompt to produce concise buyer-facing copy from a title without inventing product details or turning missing information into a checklist.
+- Vague titles may receive one optional, separate question; existing publishing and review safeguards are unchanged.
+- Prompt change committed; CI, deployment and live acceptance remain pending.
+
 ## 2026-12-30 — NBJ Intelligence private Work application summary
 
 - Added an explicit candidate-only action showing total applications and up to five recent opportunity titles and statuses. CVs, cover letters, messages, employer notes and interview details are not fetched.
