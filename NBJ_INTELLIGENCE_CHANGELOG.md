@@ -59,3 +59,6 @@
 - Uses session-bound Supabase client and student_id ownership filter; no service role or browser-supplied user ID. No writes, transactions, or external AI-provider access for this lookup.
 - Private summary messages are excluded from subsequent AI-provider conversation history. General chat remains separate.
 - Pending PR review, CI and deployment; cross-account isolation and signed-in browser acceptance not yet verified. Other account modules remain out of scope.
+
+
+- Vendor Intelligence: session-scoped approved-vendor listing and order-line summary added; no customer details, payouts or AI-provider transmission. CI and authenticated browser verification pending.
