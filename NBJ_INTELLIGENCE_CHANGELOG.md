@@ -1,5 +1,12 @@
 # NBJCreative Hub — NBJ Intelligence Change Log
 
+## 2026-12-30 — NBJ Work explainable opportunity matching (proposed)
+
+- Added local keyword relevance ranking to existing Work search, with title matches weighted above descriptions and location/company matches. Shows matched terms; existing type and workplace filters remain.
+- No private profile, AI provider, database writes, application or payment changes. Recommendations are based only on explicit search terms and the existing public listing data; not personalized profile matching.
+- Source committed on branch `feat/work-opportunity-relevance`; PR review, CI and live verification pending.
+
+
 ## 2026-12-30 — Vendor AI title-only product descriptions
 
 - Improved the existing product writing prompt to produce concise buyer-facing copy from a title without inventing product details or turning missing information into a checklist.

@@ -1722,3 +1722,9 @@ The repository CI currently covers unit tests, TypeScript and production build; 
 
 
 - Business Intelligence: private managed-workspace enquiry, opportunity and connection summary implemented; excludes confidential messages, contact and financial data. CI and authenticated browser verification pending.
+
+
+## 2026-12-30 — Work opportunity relevance (proposed)
+
+- Source implemented on `feat/work-opportunity-relevance`: explainable keyword ranking on the existing Work listing search and unit tests. Uses explicit user search terms and public listings only; no profile personalization, external AI, application changes or database migration.
+- PR, CI, deployment and browser acceptance pending.

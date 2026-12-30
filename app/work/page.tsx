@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, BriefcaseBusiness, Search, MapPin, Clock3 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { opportunityMatch } from "@/lib/work-opportunity-match";
 
 type Job = {
   id: string; title: string; slug: string; description: string;
@@ -43,12 +44,11 @@ export default function WorkPage() {
     return () => { active = false; };
   },[]);
 
-  const visible = useMemo(() => jobs.filter(job => {
-    const text = [job.title,job.description,job.location,job.country,job.employer?.company_name].join(" ").toLowerCase();
-    return text.includes(query.toLowerCase()) &&
-      (type === "all" || job.opportunity_type === type) &&
-      (place === "all" || job.workplace_type === place);
-  }),[jobs,query,type,place]);
+  const visible = useMemo(() => jobs.map((job, index) => ({ job, index, match: opportunityMatch(job, query) })).filter(({ job, match }) =>
+    (!match.total || match.matched.length > 0) &&
+    (type === "all" || job.opportunity_type === type) &&
+    (place === "all" || job.workplace_type === place)
+  ).sort((a,b) => b.match.score - a.match.score || a.index - b.index),[jobs,query,type,place]);
 
   function salary(job: Job) {
     if (job.salary_min == null && job.salary_max == null) return "Compensation not specified";
@@ -73,13 +73,13 @@ export default function WorkPage() {
       </div>
     </div></section>
     <section className="mx-auto max-w-7xl px-5 py-12 md:py-16">
-      <div className="mb-7 flex items-end justify-between"><div><p className="text-xs font-bold uppercase tracking-[.2em] text-teal-700">Opportunities</p><h2 className="mt-2 text-2xl font-extrabold text-slate-900">Latest listings</h2></div><span className="text-sm text-slate-500">{visible.length} found</span></div>
+      <div className="mb-7 flex items-end justify-between"><div><p className="text-xs font-bold uppercase tracking-[.2em] text-teal-700">Opportunities</p><h2 className="mt-2 text-2xl font-extrabold text-slate-900">Latest listings</h2></div><span className="text-sm text-slate-500">{visible.length} found{query.trim() ? " · Ranked by your search terms" : ""}</span></div>
       {loading ? <div className="rounded-2xl bg-white p-12 text-center text-sm text-slate-500">Loading opportunities...</div> :
        error ? <div className="rounded-2xl bg-white p-10 text-center text-sm text-rose-700">{error}</div> :
        visible.length === 0 ? <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center"><BriefcaseBusiness className="mx-auto text-slate-300" size={34}/><h3 className="mt-4 font-bold text-slate-800">{jobs.length === 0 ? "New opportunities are on the way" : "No matching opportunities"}</h3><p className="mt-2 text-sm text-slate-500">{jobs.length === 0 ? "Published jobs and freelance projects will appear here." : "Try a different keyword or filter."}</p></div> :
-       <div className="grid gap-4 md:grid-cols-2">{visible.map(job=><article key={job.id} className="rounded-2xl border border-slate-200 bg-white p-6 transition hover:-translate-y-0.5 hover:shadow-lg">
+       <div className="grid gap-4 md:grid-cols-2">{visible.map(({job,match})=><article key={job.id} className="rounded-2xl border border-slate-200 bg-white p-6 transition hover:-translate-y-0.5 hover:shadow-lg">
         <div className="flex flex-wrap items-center justify-between gap-2"><span className="rounded-full bg-teal-50 px-3 py-1 text-xs font-bold text-teal-800">{typeLabel[job.opportunity_type] ?? job.opportunity_type}</span><span className="text-xs font-semibold text-slate-500">{job.workplace_type === "onsite" ? "On-site" : job.workplace_type === "hybrid" ? "Hybrid" : "Remote"}</span></div>
-        <h3 className="mt-4 text-xl font-extrabold text-slate-900">{job.title}</h3><div className="mt-1 flex flex-wrap items-center gap-2"><p className="text-sm font-semibold text-slate-600">{job.employer?.company_name ?? "Independent client"}</p>{job.employer?.is_verified && <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-bold text-emerald-800">✓ Verified Employer</span>}</div>
+        <h3 className="mt-4 text-xl font-extrabold text-slate-900">{job.title}</h3>{match.matched.length > 0 && <p className="mt-2 text-xs text-teal-700">Matched your search: {match.matched.join(", ")}</p>}<div className="mt-1 flex flex-wrap items-center gap-2"><p className="text-sm font-semibold text-slate-600">{job.employer?.company_name ?? "Independent client"}</p>{job.employer?.is_verified && <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-bold text-emerald-800">✓ Verified Employer</span>}</div>
         <p className="mt-3 line-clamp-3 text-sm leading-6 text-slate-500">{job.description}</p>
         <div className="mt-4 flex flex-wrap gap-4 text-xs text-slate-500"><span className="inline-flex items-center gap-1"><MapPin size={14}/>{[job.location,job.country].filter(Boolean).join(", ") || "Location flexible"}</span>{job.application_deadline && <span className="inline-flex items-center gap-1"><Clock3 size={14}/>Apply by {new Date(job.application_deadline+"T00:00:00").toLocaleDateString()}</span>}</div>
         <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-4"><span className="text-sm font-bold text-slate-900">{salary(job)}</span><Link href={"/work/"+job.slug} className="rounded-full bg-slate-900 px-4 py-2.5 text-xs font-bold text-white hover:bg-teal-700">View opportunity</Link></div>
