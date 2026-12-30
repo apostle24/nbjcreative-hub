@@ -88,7 +88,7 @@ export async function POST(request: Request) {
       const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
         method: "POST",
         headers: { Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ model: "openrouter/free", messages, max_tokens: productMode ? 250 : writingMode ? 900 : 1000 }),
+        body: JSON.stringify({ model: "openrouter/free", messages, max_tokens: productMode ? 1200 : writingMode ? 900 : 1000 }),
         signal: AbortSignal.timeout(25000)
       });
       if (!response.ok) {
@@ -99,7 +99,8 @@ export async function POST(request: Request) {
       const result = await response.json();
       const content = result.choices?.[0]?.message?.content;
       answer = extractProviderAnswer(content);
-      if (answer.trim()) break;
+      if (answer.trim() && result.choices?.[0]?.finish_reason !== "length") break;
+      answer = "";
       if (productMode || attempt === 1) console.error("NBJ AI empty provider response", String(result.choices?.[0]?.finish_reason || "no_finish_reason"));
     }
     if (!answer.trim()) return NextResponse.json({ error: "The AI service did not return a usable draft. Please try again; your product details have not been changed." }, { status: 503 });
